@@ -32,6 +32,12 @@ torchvision>=0.17
 
 # Dashboard
 streamlit>=1.35
+# pyarrow is held below 18. Streamlit pulls it in for every dataframe call, but
+# current pyarrow requires numpy >= 2.0 while mediapipe requires numpy < 2 --
+# the two cannot coexist unpinned, and the failure mode is the dashboard dying
+# at import with "pyarrow requires NumPy 2.0 or newer". 17.0.0 builds against
+# numpy 1.x. Remove this pin only if the mediapipe numpy constraint is lifted.
+pyarrow<18
 
 # Dataset download helper (Google Drive large-file confirm-token handling)
 gdown>=5.1

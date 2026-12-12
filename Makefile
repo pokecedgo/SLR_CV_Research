@@ -4,7 +4,7 @@ CONFIG  ?= configs/default.yaml
 PORT    ?= 8501
 
 .DEFAULT_GOAL := help
-.PHONY: help setup face-regions download metadata extract grid baseline grid-all plot results \
+.PHONY: help setup setup-locked face-regions download metadata extract grid baseline grid-all plot results \
         dashboard test smoke all clean-cache
 
 help:  ## Show available targets
@@ -14,6 +14,11 @@ help:  ## Show available targets
 setup:  ## Create the venv (Python 3.11) and install dependencies
 	uv venv --python 3.11 .venv
 	VIRTUAL_ENV=.venv uv pip install -r requirements.txt
+	$(MAKE) face-regions
+
+setup-locked:  ## Same, but from requirements.lock.txt (exact verified versions)
+	uv venv --python 3.11 .venv
+	VIRTUAL_ENV=.venv uv pip install -r requirements.lock.txt
 	$(MAKE) face-regions
 
 face-regions:  ## Regenerate configs/face_regions.yaml from the installed mediapipe
