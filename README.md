@@ -16,8 +16,8 @@ Dataset: **LSA64** (Argentinian Sign Language) — 64 signs × 10 signers ×
 ## Quick start
 
 ```bash
-git clone <your-private-repo-url> sign-privacy-tradeoff
-cd sign-privacy-tradeoff
+git clone https://github.com/pokecedgo/SLR_CV_Research.git
+cd SLR_CV_Research
 
 make setup        # venv on Python 3.11 + deps + face-region generation
 make download     # fetch LSA64 (reads the licence notes first — see below)
