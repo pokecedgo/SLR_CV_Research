@@ -60,9 +60,31 @@ def get_metadata(path: str) -> pd.DataFrame:
     return pd.read_csv(path)
 
 
+def results_fingerprint(results_dir: Path) -> str:
+    """Name+mtime+size of every results file, so a finished grid busts the cache."""
+    parts = [
+        f"{p.name}:{p.stat().st_mtime_ns}:{p.stat().st_size}"
+        for p in sorted(Path(results_dir).glob("results*.csv"))
+    ]
+    return "|".join(parts)
+
+
 @st.cache_data(show_spinner=False)
-def get_results(path: str) -> pd.DataFrame:
-    return pd.read_csv(path)
+def get_results(results_dir: str, fingerprint: str) -> pd.DataFrame | None:
+    """Every completed grid in the directory, merged.
+
+    The BiGRU grid and the ResNet baseline grid write separate results*.csv
+    files; both should appear here. `fingerprint` is unused inside the function
+    but is part of the cache key, so a grid finishing while the dashboard is
+    open invalidates the cache instead of showing stale numbers.
+    """
+    del fingerprint
+    from spt.runner import load_all_results
+
+    try:
+        return load_all_results(Path(results_dir))
+    except FileNotFoundError:
+        return None
 
 
 @st.cache_data(show_spinner=False)
@@ -160,7 +182,7 @@ def main() -> None:
 
     kp_dir = cfg.paths.resolve("keypoints_dir")
     meta_csv = cfg.paths.resolve("metadata_csv")
-    results_csv = cfg.paths.resolve("results_dir") / "results.csv"
+    results_dir = cfg.paths.resolve("results_dir")
 
     subsets = get_subsets()
 
@@ -272,10 +294,14 @@ def main() -> None:
 
     # ----------------------------------------------------------------- results
     with tab_res:
-        if not results_csv.exists():
-            st.warning(f"No results at `{results_csv}`. Run `make grid` first.")
+        res = get_results(str(results_dir), results_fingerprint(results_dir))
+        if res is None:
+            st.warning(f"No results in `{results_dir}`. Run `make grid` first.")
         else:
-            res = get_results(str(results_csv))
+            st.caption(
+                f"{len(res)} runs · "
+                + " · ".join(f"{m}: {n}" for m, n in res.model.value_counts().items())
+            )
             c1, c2, c3 = st.columns(3)
             models = c1.multiselect("Model", sorted(res.model.unique()),
                                     default=sorted(res.model.unique()))
@@ -300,10 +326,10 @@ def main() -> None:
 
     # --------------------------------------------------------------- trade-off
     with tab_trade:
-        if not results_csv.exists():
+        res = get_results(str(results_dir), results_fingerprint(results_dir))
+        if res is None:
             st.warning("Run `make grid` first.")
         else:
-            res = get_results(str(results_csv))
             from spt.runner import aggregate
 
             agg = aggregate(res)
