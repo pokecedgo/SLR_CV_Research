@@ -1,0 +1,249 @@
+# How many keypoints recognise a sign, but not the signer?
+
+Measuring the trade-off between **sign recognition** and **signer identifiability**
+as a function of which MediaPipe keypoints you keep.
+
+The question: a sign-language recognition system needs enough body keypoints to
+tell *what* was signed. The same keypoints may also reveal *who* signed it. This
+repo runs both tasks over the same keypoint subsets, on the same data, with the
+same training budget, so the two curves can be read against each other.
+
+Dataset: **LSA64** (Argentinian Sign Language) — 64 signs × 10 signers ×
+5 repetitions = 3200 videos.
+
+---
+
+## Quick start
+
+```bash
+git clone <your-private-repo-url> sign-privacy-tradeoff
+cd sign-privacy-tradeoff
+
+make setup        # venv on Python 3.11 + deps + face-region generation
+make download     # fetch LSA64 (reads the licence notes first — see below)
+make metadata     # path, sign_id, signer_id, repetition  ->  data/metadata.csv
+make extract      # MediaPipe Holistic over 3200 videos (~50 min, resumable)
+make grid         # the subset x split x model x seed experiment grid
+make plot         # the trade-off figures
+make results      # RESULTS.md
+make dashboard    # opens the browser dashboard
+```
+
+Or `make all` for metadata → extract → grid → plot → results.
+Run `make` with no target to list everything.
+
+### Requirements
+
+* macOS on Apple Silicon (uses **MPS**; falls back to CPU), or any Linux/CUDA box
+* **Python 3.11** — `make setup` provisions it via `uv`
+* ~6 GB free disk: 1.9 GB videos, ~2 GB keypoints, ~1.2 GB venv
+
+> **Python version is not negotiable in one direction:** `mediapipe` is pinned to
+> **0.10.21**, the newest release that still ships `mp.solutions.holistic` *and*
+> a CPython 3.11 arm64 wheel. Releases from ~0.10.30 deleted the legacy
+> `solutions` API entirely, and there is no drop-in Tasks-API replacement that
+> returns all four landmark groups in one pass. Python 3.13 has no mediapipe
+> wheel at all.
+
+---
+
+## Data and licence — read before downloading
+
+LSA64 is **CC BY-NC-SA 4.0**. In short: academic, educational and personal use is
+allowed without restriction; commercial use is not; derivatives must carry the
+same licence; you must cite the authors. Full notes, including what that implies
+for extracted keypoints, are in [`docs/LSA64_LICENSE_NOTES.md`](docs/LSA64_LICENSE_NOTES.md).
+
+**No data ever leaves this machine.** `data/` — raw videos, extracted keypoints,
+metadata — is in `.gitignore`. The repo contains code only.
+
+Two upstream quirks this repo works around, both verified against the live page:
+
+1. **The "cut" download link is broken.** The dataset page lists separate Google
+   Drive links for the raw (1.9 GB) and cut/temporally-segmented (1.5 GB)
+   versions, but both point at *the same file id*. Only the Mega links differ. So
+   `make download` fetches the **raw** version and `extraction.trim_idle`
+   reproduces the cut version's idle-frame removal locally, from the keypoints.
+2. **The archive ships no README,** so the filename convention is not documented
+   anywhere. See below.
+
+### How the filename order was established
+
+Files are named `NNN_NNN_NNN.mp4`. Rather than assume `sign_signer_repetition`,
+the adapter **proves** the order from the inventory: the three fields have
+distinct cardinalities (64 signs, 10 signers, 5 repetitions), so counting
+distinct values per filename position determines the mapping uniquely. On the
+real corpus this resolves to:
+
+```
+[filename order] INFERRED from inventory cardinalities: sign_signer_repetition
+```
+
+and every (sign, signer) cell is verified to hold exactly 5 repetitions. Set
+`dataset.field_order` explicitly to override.
+
+---
+
+## What gets measured
+
+### Keypoint subsets — [`configs/subsets.yaml`](configs/subsets.yaml)
+
+15 subsets from 2 to 543 points. Published ones are copied **verbatim** from the
+dos Santos [`islr-subset`](https://github.com/danielelvs/islr-subset) repo (MIT)
+and verified by test against a vendored copy of its source:
+
+| Subset | Points | Notes |
+|---|---:|---|
+| `all_543` | 543 | everything MediaPipe Holistic gives |
+| `dos_santos_118` | 118 | adapted 1st-place Google ASL set — lips + hands + eyes, no body |
+| `dos_santos_80` | 80 | adapted 2nd-place set — decimated lips + hands + upper body |
+| `dos_santos_75` | 75 | pose + both hands, no face |
+| `lab_68` | 68 | Laines: 67 real points + 1 derived chest midpoint |
+| `bh_plus_*` | 62–530 | face-ablation ladder: body+hands, then one face region at a time |
+| `hands_only` | 42 | both hands only |
+| `fingertips_10`, `wrists_2` | 10, 2 | the floor of the curve |
+
+**Face indices are never hand-written.** `configs/face_regions.yaml` is generated
+by `scripts/derive_face_regions.py` from MediaPipe's own `face_mesh_connections`
+constants, cross-checked against the published islr values, and re-verified on
+every test run so it cannot go stale.
+
+> ⚠️ The canonical index layout is **face → left hand → pose → right hand**, not
+> pose-first. This matches the dos Santos repo, which is what makes their index
+> lists directly reusable. See [`src/spt/layout.py`](src/spt/layout.py). Reordering
+> it would silently corrupt every published subset.
+
+### Splits — all swappable via config, all leakage-tested
+
+| Split | Task | Held out |
+|---|---|---|
+| `leave_signers_out` | sign recognition | whole signers (k-fold) — tests a *new person* |
+| `held_out_repetitions` | sign recognition | reps 4 / 5 — signer-dependent, the easier protocol |
+| `signer_id_held_out_signs` | signer identification | a disjoint set of **signs** — all 10 signers train |
+
+The signer-ID split holds out *signs*, not clips, so the model cannot identify a
+person by memorising sign-specific quirks of a clip it effectively saw. Every
+split is run through `assert_no_leakage` before any training starts, and
+`tests/test_splits_leakage.py` additionally verifies the detector catches
+deliberately leaky splits.
+
+### Models
+
+* **`bigru`** — small BiGRU over keypoint sequences, for fast iteration.
+* **`skeleton_dml_resnet18`** — the dos Santos reference baseline: Skeleton-DML
+  image encoding + ImageNet ResNet-18. The encoding is reproduced exactly
+  (including that it uses only x and y, discarding z). Deviations from the
+  published pipeline are documented at the top of
+  [`src/spt/models/skeleton_dml_resnet.py`](src/spt/models/skeleton_dml_resnet.py) —
+  notably that LSA64 is **not** one of the paper's four corpora, so this is a
+  port rather than a replication, and it is trained with cross-entropy rather
+  than metric learning so the whole grid shares one budget.
+* **`transformer`** — a small encoder alternative with the same input contract.
+
+Every subset gets an identical training budget. The recurrent core and head are
+the same size for all subsets; only the input projection scales with input width
+(unavoidable), and `n_parameters` is recorded per run so it stays auditable.
+
+### Metrics
+
+Sign accuracy and macro-F1; signer-ID accuracy against the 10% chance level,
+top-3 accuracy, and **equal error rate** for signer *verification*. EER is
+computed on penultimate embeddings rather than logits, because verification is
+supposed to generalise beyond the closed set of enrolled identities.
+
+3 seeds per configuration; results report mean ± std.
+
+---
+
+## Output
+
+```
+results/
+  results.csv        one row per (subset, split, model, seed) + timings, n_points
+  aggregated.csv     mean/std across seeds
+  tradeoff.csv       the table behind the main figure
+  confusion/*.npy    per-run confusion matrices
+  figures/*.png
+  run_info.json      config, library versions, git commit, wall time
+RESULTS.md           table + figures + observations generated from the numbers
+```
+
+**A note on the main figure.** The brief asked for sign accuracy on `y1` and
+signer-ID accuracy on `y2`. Both are accuracies on the same 0–1 scale, so they
+share **one** y-axis. A second axis with an independent scale would let the two
+curves slide arbitrarily against each other — which is precisely how dual-axis
+charts manufacture or conceal a crossover, and the crossover is the finding.
+
+---
+
+## Dashboard
+
+```bash
+make dashboard        # http://localhost:8501
+```
+
+Local files only — no login, no hosting, no network calls. Four tabs:
+
+* **Skeleton** — pick a clip and a subset, scrub frame by frame or render an
+  animation showing *only* that subset's points. This is the fastest way to see
+  what a 42-point or 2-point representation actually retains.
+* **Results** — the full table, filterable, downloadable.
+* **Trade-off** — the main figure, rebuilt live.
+* **Confusion** — per-run confusion matrices.
+
+---
+
+## Colab
+
+[`notebooks/colab.ipynb`](notebooks/colab.ipynb) runs the same code on a GPU from
+a fresh clone. It expects you to **upload extracted keypoints** rather than
+video — smaller, faster, and no LSA64 footage lands on Google's machines. A GPU
+helps the training grid only; MediaPipe extraction is CPU-bound either way.
+
+---
+
+## Extending
+
+* **New dataset** — subclass `DatasetAdapter`, implement `discover()`, register it
+  in `src/spt/datasets/__init__.py`. Stubs for **WLASL**, **ASL Citizen** and
+  **DGS Corpus** are in [`src/spt/datasets/stubs.py`](src/spt/datasets/stubs.py);
+  each documents exactly what its parser must do and where signer identity comes
+  from (none is a filename regex — WLASL's identity lives in a JSON index, ASL
+  Citizen's in a Participant ID column, DGS's in ELAN tiers of two-signer
+  dialogues).
+* **New pose estimator** — implement `PoseEstimator.process_video` returning
+  `(coords, mask, visibility)` and register it. Missing landmarks must be `NaN`
+  with `mask=False`, never zero-filled: after normalization, zero is the shoulder
+  midpoint, so zero-filling would teach the model that an undetected hand rests
+  at the body centre.
+
+---
+
+## Tests
+
+```bash
+make test     # 169 tests
+```
+
+Covering: subset indices against the vendored published source; face regions
+against the installed MediaPipe; filename-order inference including a permuted
+control; split construction *and* deliberately-leaky splits; EER against known
+analytic cases; normalization invariance; model shapes and the Skeleton-DML
+encoding contract; config strictness.
+
+---
+
+## Citation
+
+```bibtex
+@Article{Ronchetti2016,
+  author  = {Ronchetti, Franco and Quiroga, Facundo and Estrebou, Cesar
+             and Lanzarini, Laura and Rosete, Alejandro},
+  title   = {LSA64: A Dataset of Argentinian Sign Language},
+  journal = {XX II Congreso Argentino de Ciencias de la Computaci\'on (CACIC)},
+  year    = {2016}
+}
+```
+
+Subset definitions adapted from `danielelvs/islr-subset` (MIT); its licence is
+vendored at `tests/reference/islr-subset-LICENSE`.

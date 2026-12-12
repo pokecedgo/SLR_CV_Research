@@ -1,0 +1,91 @@
+# Full LSA64 grid. One command runs everything in here:
+#     make grid
+# Subsets are defined in configs/subsets.yaml; face indices in face_regions.yaml.
+
+tag: "lsa64-full"
+
+# Three seeds per run; results report mean and std across them.
+seeds: [0, 1, 2]
+
+# "all" = every subset in configs/subsets.yaml. Replace with an explicit list
+# to run a slice of the grid.
+subsets: all
+
+paths:
+  data_root: data/raw/lsa64
+  metadata_csv: data/metadata.csv
+  keypoints_dir: data/keypoints
+  results_dir: results
+  checkpoints_dir: checkpoints
+
+dataset:
+  name: lsa64
+  # "auto" infers the filename field order from inventory cardinalities
+  # (64/10/5 are distinct, so the mapping is unique). The LSA64 archive ships
+  # no README, so this inference -- not a documented convention -- is what
+  # establishes the order. Override with an explicit order to assert one.
+  field_order: auto
+  sign_labels_csv: configs/lsa64_sign_labels.csv
+
+pose:
+  estimator: mediapipe_holistic
+  # 0.4/0.4 matches the islr-subset reference extractor.
+  min_detection_confidence: 0.4
+  min_tracking_confidence: 0.4
+  model_complexity: 1
+
+extraction:
+  workers: 6
+  # float32, not float16. Raw MediaPipe coords live in [0,1] image space where
+  # float16 resolution is ~1e-3 -- about 2px on a 1920px frame, which is the
+  # same order as the finger-joint displacements that distinguish handshapes.
+  # The ~1GB saved is not worth quantising the signal under study.
+  dtype: float32
+  # Idle-frame trimming reproduces the upstream "cut" version locally (the
+  # Drive link only serves raw). Bounds are STORED, not applied: the .npz keeps
+  # every frame, and trimming happens at load time, so changing this flag does
+  # not require re-extracting 3200 videos.
+  trim_idle: true
+  overwrite: false
+
+features:
+  n_frames: 32        # every clip resampled to this many steps
+  normalize: true     # shoulder-centred, shoulder-scaled
+  impute: true        # linear interpolation over gaps (mask still recorded)
+  use_velocity: true  # append per-frame deltas
+
+# Swappable split protocols. Each entry becomes its own column block in
+# results.csv.
+splits:
+  - kind: leave_signers_out       # sign recognition, unseen signers
+    n_folds: 5
+    n_val_signers: 1
+  - kind: held_out_repetitions    # sign recognition, signer-dependent
+    train_reps: [1, 2, 3]
+    val_reps: [4]
+    test_reps: [5]
+  - kind: signer_id_held_out_signs  # signer identification, unseen signs
+    n_test_signs: 13
+    n_val_signs: 6
+
+models:
+  - name: bigru                   # fast sequence model for iteration
+    hidden: 160
+    layers: 2
+    dropout: 0.3
+  - name: skeleton_dml_resnet18   # dos Santos reference baseline
+    pretrained: true
+
+# One identical budget for every subset, so differences across subsets are
+# attributable to the keypoints and not to training effort.
+training:
+  epochs: 30
+  batch_size: 32
+  lr: 0.001
+  weight_decay: 0.0001
+  warmup_epochs: 2
+  grad_clip: 1.0
+  early_stop_patience: 0   # off on purpose: a fixed budget is more comparable
+  num_workers: 0
+  device: auto             # mps on this Mac, cuda on Colab, else cpu
+  amp: false

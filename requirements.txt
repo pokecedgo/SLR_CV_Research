@@ -1,0 +1,40 @@
+# Python 3.11 (macOS arm64). Create the venv with:
+#   uv venv --python 3.11 && uv pip install -r requirements.txt
+#
+# numpy is held below 2.0 because MediaPipe's protobuf-backed solutions are
+# built against the 1.x ABI; mixing them produces import-time crashes rather
+# than a clean error. Everything else here is 1.x-compatible.
+numpy<2
+pandas>=2.0,<3
+pyyaml>=6
+scipy>=1.11
+scikit-learn>=1.3
+matplotlib>=3.7
+tqdm>=4.66
+pillow>=10
+
+# Pose estimation + video IO
+#
+# mediapipe is pinned EXACTLY. Versions >= ~0.10.30 deleted the legacy
+# `mp.solutions.*` API, so `mp.solutions.holistic.Holistic` -- the 543-landmark
+# model this whole study is built on -- no longer exists there, and there is no
+# drop-in Tasks-API replacement that returns all four landmark groups in one
+# pass. 0.10.21 is the newest release that both retains Holistic and ships a
+# CPython 3.11 macOS arm64 wheel. Do not loosen this pin without re-checking
+# that `mp.solutions.holistic` still imports.
+mediapipe==0.10.21
+opencv-python>=4.9,<5
+
+# Models. On macOS these are CPU/MPS wheels; no CUDA. Colab installs its own
+# CUDA build, so the notebook does not reinstall torch.
+torch>=2.2
+torchvision>=0.17
+
+# Dashboard
+streamlit>=1.35
+
+# Dataset download helper (Google Drive large-file confirm-token handling)
+gdown>=5.1
+
+# Tests
+pytest>=8

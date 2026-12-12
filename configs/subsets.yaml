@@ -1,0 +1,152 @@
+# Keypoint subsets -- the core independent variable of the study.
+#
+# All indices are GLOBAL indices into the canonical 543-point layout defined in
+# src/spt/layout.py:
+#     [  0:468) face   [468:489) left hand   [489:522) pose   [522:543) right hand
+# This face-first ordering comes from the dos Santos islr-subset repo; every
+# published index list below is defined against it. Do not reorder.
+#
+# A subset is built by concatenating `include` entries, in order, then
+# de-duplicating while preserving first-appearance order. Entry kinds:
+#   - region:      <face|left_hand|pose|right_hand>   whole region
+#   - face_region: <lips|eyes|eyebrows|...>           from configs/face_regions.yaml
+#                                                     (auto-generated, see README)
+#   - pose_points: [name, ...]                        by MediaPipe pose name
+#   - indices:     [int, ...]                         verbatim global indices
+#   - derived:     chest_midpoint                     synthetic point, appended last
+#
+# `source` records provenance. `verbatim: true` means the index list was copied
+# unchanged from the cited code and must not be "tidied".
+
+subsets:
+
+  # ---------------------------------------------------------------- full set
+  all_543:
+    comment: "Every MediaPipe Holistic landmark. Upper bound on both recognition and identifiability."
+    source: "MediaPipe Holistic (468 face + 21 + 33 pose + 21)"
+    include:
+      - region: face
+      - region: left_hand
+      - region: pose
+      - region: right_hand
+
+  # ------------------------------------------- published / reproduced subsets
+  lab_68:
+    comment: >-
+      Laines strategy: 20 face + 21 left hand + 5 upper body + 21 right hand = 67
+      source points, plus one derived chest midpoint = 68 effective points.
+    source: "islr-subset subset_laines(); attributed there to the Laines strategy (Laines/Bejarano et al. 2023)"
+    verbatim: true
+    include:
+      - indices: [46, 52, 53, 65, 295, 283, 282, 276, 7, 159, 155, 145, 382, 386, 249, 374, 324, 13, 78, 14]
+      - indices: [468, 469, 470, 471, 472, 473, 474, 475, 476, 477, 478, 479, 480, 481, 482, 483, 484, 485, 486, 487, 488]
+      - indices: [489, 500, 501, 502, 503]   # nose, L/R shoulder, L/R elbow
+      - indices: [522, 523, 524, 525, 526, 527, 528, 529, 530, 531, 532, 533, 534, 535, 536, 537, 538, 539, 540, 541, 542]
+      - derived: chest_midpoint
+
+  dos_santos_75:
+    comment: "Pose + both hands, no face at all. 21 + 33 + 21 = 75."
+    source: "islr-subset subset_arcanjo()"
+    verbatim: true
+    include:
+      - region: left_hand
+      - region: pose
+      - region: right_hand
+
+  dos_santos_80:
+    comment: >-
+      Adapted 2nd-place Google ASL solution: 18 decimated lip points + both hands
+      + 20 upper-body pose points = 80.
+    source: "islr-subset subset_2nd()"
+    verbatim: true
+    include:
+      # LIPS, after the [::2][1:] decimation in subset_2nd(), de-duplicated.
+      # Machine-generated, not hand-typed; verified by tests/test_subsets.py
+      # against the vendored reference implementation.
+      - indices: [40, 37, 267, 270, 291, 181, 17, 405, 375, 80, 82, 312, 310, 308, 88, 87, 317, 318]
+      - region: left_hand
+      - indices: [489, 490, 492, 493, 494, 498, 499, 500, 501, 502, 503, 504, 505, 506, 507, 508, 509, 510, 511, 512]
+      - region: right_hand
+
+  dos_santos_118:
+    comment: >-
+      Adapted 1st-place Google ASL solution: 40 lip + both hands + 4 nose
+      + 32 eye-contour points = 118. Contains no body pose.
+    source: "islr-subset subset_1st()"
+    verbatim: true
+    include:
+      - indices: [0, 61, 185, 40, 39, 37, 267, 269, 270, 409,
+                  291, 146, 91, 181, 84, 17, 314, 405, 321, 375,
+                  78, 191, 80, 81, 82, 13, 312, 311, 310, 415,
+                  95, 88, 178, 87, 14, 317, 402, 318, 324, 308]
+      - region: left_hand
+      - region: right_hand
+      - indices: [1, 2, 98, 327]                                        # nose
+      - indices: [33, 7, 163, 144, 145, 153, 154, 155, 133, 246, 161, 160, 159, 158, 157, 173]   # right eye
+      - indices: [263, 249, 390, 373, 374, 380, 381, 382, 362, 466, 388, 387, 386, 385, 384, 398] # left eye
+
+  # ------------------------------------------------- face-ablation ladder
+  # Common trunk: the 20 upper-body pose points of dos_santos_80 plus both
+  # hands (62 points). Face regions are then added one at a time, so each step
+  # isolates the privacy cost of exactly one face region.
+  body_hands_no_face:
+    comment: "Ablation trunk: 20 upper-body pose + both hands, zero face points. 62."
+    source: "dos_santos_80 with its lip block removed"
+    include:
+      - region: left_hand
+      - indices: [489, 490, 492, 493, 494, 498, 499, 500, 501, 502, 503, 504, 505, 506, 507, 508, 509, 510, 511, 512]
+      - region: right_hand
+
+  bh_plus_lips:
+    comment: "Trunk + full 40-point lip contour. Tests whether mouthing helps signs more than it leaks identity."
+    include:
+      - ref: body_hands_no_face
+      - face_region: lips
+
+  bh_plus_eyebrows:
+    comment: "Trunk + both eyebrows."
+    include:
+      - ref: body_hands_no_face
+      - face_region: eyebrows
+
+  bh_plus_eyes:
+    comment: "Trunk + both eye contours."
+    include:
+      - ref: body_hands_no_face
+      - face_region: eyes
+
+  bh_plus_full_face:
+    comment: "Trunk + all 468 face points. Expected worst case for privacy."
+    include:
+      - ref: body_hands_no_face
+      - region: face
+
+  # -------------------------------------- progressively smaller sets (curve)
+  hands_only:
+    comment: "Both hands, nothing else. 42. No face, no body."
+    include:
+      - region: left_hand
+      - region: right_hand
+
+  hands_plus_shoulders:
+    comment: "Both hands + the two shoulders that define the normalization frame. 44."
+    include:
+      - region: left_hand
+      - region: right_hand
+      - pose_points: [left_shoulder, right_shoulder]
+
+  one_hand_21:
+    comment: "Right hand only. 21. Lower bound that still carries handshape."
+    include:
+      - region: right_hand
+
+  fingertips_10:
+    comment: "Five fingertips on each hand. 10."
+    include:
+      - indices: [472, 476, 480, 484, 488]   # left  thumb/index/middle/ring/pinky tips
+      - indices: [526, 530, 534, 538, 542]   # right thumb/index/middle/ring/pinky tips
+
+  wrists_2:
+    comment: "Both pose wrists only. 2. Trajectory with no handshape -- the floor of the curve."
+    include:
+      - pose_points: [left_wrist, right_wrist]

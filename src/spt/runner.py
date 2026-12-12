@@ -1,0 +1,233 @@
+"""The experiment grid: subset x split x model x seed -> results.csv."""
+
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import asdict
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from . import metrics as M
+from .data import build_cache, make_label_encoder, subset_tensor
+from .models import build_model
+from .splits import build_splits
+from .subsets import load_subsets
+from .train import pick_device, set_seed, train_and_evaluate
+
+RESULT_COLUMNS = [
+    "tag", "subset", "n_points", "n_face_points", "region_counts",
+    "split_kind", "split_name", "holdout", "target", "task",
+    "model", "seed",
+    "accuracy", "macro_f1", "top3", "eer", "val_accuracy", "chance",
+    "n_classes", "n_train", "n_val", "n_test",
+    "n_parameters", "train_seconds", "eval_seconds", "epochs",
+    "final_train_loss", "device", "subset_source",
+]
+
+
+def _task_of(target: str) -> str:
+    return "signer_id" if target == "signer_id" else "sign_recognition"
+
+
+def run_grid(cfg, *, verbose: bool = True, progress_path: Path | None = None) -> pd.DataFrame:
+    """Run every (subset, split, model, seed) combination."""
+    meta_csv = cfg.paths.resolve("metadata_csv")
+    df = pd.read_csv(meta_csv)
+    results_dir = cfg.paths.resolve("results_dir")
+    results_dir.mkdir(parents=True, exist_ok=True)
+
+    all_subsets = load_subsets()
+    names = cfg.subset_names(list(all_subsets))
+    subsets = [all_subsets[n] for n in names]
+    device = pick_device(cfg.training.device)
+
+    if verbose:
+        print(f"[grid] {len(df)} clips | device={device}")
+        print(f"[grid] subsets ({len(subsets)}):")
+        for s in sorted(subsets, key=lambda s: s.n_points):
+            print(f"         {s.describe()}")
+
+    cache = build_cache(cfg, df, verbose=verbose)
+
+    # Build every split once, up front: this also runs the leakage assertions
+    # before any expensive training happens.
+    split_plan: list[tuple[str, object]] = []
+    for scfg in cfg.split_cfgs:
+        splits = build_splits(df, scfg.kind, **scfg.builder_kwargs())
+        if scfg.first_fold_only:
+            splits = splits[:1]
+        for sp in splits:
+            split_plan.append((scfg.kind, sp))
+    if verbose:
+        print(f"[grid] {len(split_plan)} split(s), all leakage checks passed:")
+        for kind, sp in split_plan:
+            print(f"         {sp.name:34s} target={sp.target:9s} "
+                  f"holdout={sp.holdout_desc:18s} sizes={sp.sizes}")
+
+    total = len(subsets) * len(split_plan) * len(cfg.model_cfgs) * len(cfg.seeds)
+    if verbose:
+        print(f"[grid] {total} runs "
+              f"({len(subsets)} subsets x {len(split_plan)} splits x "
+              f"{len(cfg.model_cfgs)} models x {len(cfg.seeds)} seeds)\n")
+
+    rows: list[dict] = []
+    conf_dir = results_dir / "confusion"
+    conf_dir.mkdir(parents=True, exist_ok=True)
+    t_start = time.time()
+    done = 0
+
+    for subset in subsets:
+        x_all = subset_tensor(cache, subset, use_velocity=cfg.features.use_velocity)
+        n_channels = x_all.shape[3]
+
+        for split_kind, split in split_plan:
+            target_values = df[split.target].to_numpy()
+            mapping, encoded = make_label_encoder(target_values)
+            n_classes = len(mapping)
+            is_id = split.target == "signer_id"
+
+            x_tr, y_tr = x_all[split.train], encoded[split.train]
+            x_va, y_va = x_all[split.val], encoded[split.val]
+            x_te, y_te = x_all[split.test], encoded[split.test]
+
+            for model_cfg in cfg.model_cfgs:
+                for seed in cfg.seeds:
+                    done += 1
+                    label = (f"{subset.name}/{split.name}/{model_cfg.name}/s{seed}")
+                    if verbose:
+                        elapsed = time.time() - t_start
+                        eta = (elapsed / done * (total - done)) / 60 if done else 0
+                        print(f"[{done}/{total}] {label}  (eta {eta:.0f} min)", flush=True)
+
+                    # Seed BEFORE constructing the model: weight initialisation
+                    # draws from the global RNG, so building first would make
+                    # init depend on whatever the previous run left behind and
+                    # the same seed would not reproduce the same result.
+                    set_seed(seed)
+                    model = build_model(
+                        model_cfg,
+                        n_points=subset.n_points,
+                        n_channels=n_channels,
+                        n_classes=n_classes,
+                        n_frames=cache.n_frames,
+                    )
+                    res = train_and_evaluate(
+                        model,
+                        x_train=x_tr, y_train=y_tr,
+                        x_val=x_va, y_val=y_va,
+                        x_test=x_te, y_test=y_te,
+                        n_classes=n_classes,
+                        cfg=cfg.training,
+                        seed=seed,
+                        is_identification=is_id,
+                    )
+
+                    if res.confusion is not None:
+                        np.save(
+                            conf_dir / f"{subset.name}__{split.name}__"
+                                       f"{model_cfg.name}__s{seed}.npy",
+                            res.confusion,
+                        )
+
+                    rows.append({
+                        "tag": cfg.tag,
+                        "subset": subset.name,
+                        "n_points": subset.n_points,
+                        "n_face_points": subset.n_face,
+                        "region_counts": json.dumps(subset.region_counts),
+                        "split_kind": split_kind,
+                        "split_name": split.name,
+                        "holdout": split.holdout_desc,
+                        "target": split.target,
+                        "task": _task_of(split.target),
+                        "model": model_cfg.name,
+                        "seed": seed,
+                        "accuracy": res.accuracy,
+                        "macro_f1": res.macro_f1,
+                        "top3": res.top3,
+                        "eer": res.eer,
+                        "val_accuracy": res.val_accuracy,
+                        "chance": res.chance,
+                        "n_classes": n_classes,
+                        "n_train": len(y_tr),
+                        "n_val": len(y_va),
+                        "n_test": len(y_te),
+                        "n_parameters": res.n_parameters,
+                        "train_seconds": round(res.train_seconds, 2),
+                        "eval_seconds": round(res.eval_seconds, 2),
+                        "epochs": res.epochs_run,
+                        "final_train_loss": res.final_train_loss,
+                        "device": device,
+                        "subset_source": subset.source,
+                    })
+
+                    if verbose:
+                        extra = f" eer={res.eer:.3f}" if is_id else ""
+                        print(f"          acc={res.accuracy:.3f} f1={res.macro_f1:.3f} "
+                              f"top3={res.top3:.3f}{extra} "
+                              f"({res.train_seconds:.0f}s)", flush=True)
+
+                    # Write incrementally so a long run is never lost.
+                    if progress_path is not None:
+                        pd.DataFrame(rows)[RESULT_COLUMNS].to_csv(progress_path, index=False)
+
+    out = pd.DataFrame(rows)[RESULT_COLUMNS]
+    if verbose:
+        print(f"\n[grid] {len(out)} runs in {(time.time() - t_start) / 60:.1f} min")
+    return out
+
+
+def aggregate(results: pd.DataFrame) -> pd.DataFrame:
+    """Mean and std across seeds for each (subset, split, model)."""
+    group_cols = ["tag", "subset", "n_points", "n_face_points", "split_kind",
+                  "split_name", "task", "target", "model", "chance", "n_classes"]
+    metric_cols = ["accuracy", "macro_f1", "top3", "eer", "val_accuracy",
+                   "train_seconds", "n_parameters"]
+
+    agg = results.groupby(group_cols, dropna=False)[metric_cols].agg(["mean", "std", "count"])
+    agg.columns = [f"{m}_{s}" for m, s in agg.columns]
+    return agg.reset_index().sort_values(["task", "n_points", "model"])
+
+
+def tradeoff_table(results: pd.DataFrame) -> pd.DataFrame:
+    """One row per (subset, model): sign accuracy vs signer-ID accuracy.
+
+    This is the table behind the main figure.
+    """
+    agg = aggregate(results)
+    sign = agg[agg.task == "sign_recognition"]
+    ident = agg[agg.task == "signer_id"]
+
+    rows = []
+    for model in sorted(agg.model.unique()):
+        for subset in sorted(agg.subset.unique(), key=lambda s: _points_of(agg, s)):
+            s_rows = sign[(sign.subset == subset) & (sign.model == model)]
+            i_rows = ident[(ident.subset == subset) & (ident.model == model)]
+            if s_rows.empty and i_rows.empty:
+                continue
+            row = {
+                "subset": subset,
+                "model": model,
+                "n_points": _points_of(agg, subset),
+                "n_face_points": int(agg[agg.subset == subset].n_face_points.iloc[0]),
+            }
+            for kind in sorted(s_rows.split_kind.unique()):
+                sel = s_rows[s_rows.split_kind == kind]
+                row[f"sign_acc__{kind}"] = sel.accuracy_mean.mean()
+                row[f"sign_acc_std__{kind}"] = sel.accuracy_mean.std()
+                row[f"sign_f1__{kind}"] = sel.macro_f1_mean.mean()
+            if not i_rows.empty:
+                row["signer_acc"] = i_rows.accuracy_mean.mean()
+                row["signer_acc_std"] = i_rows.accuracy_std.mean()
+                row["signer_top3"] = i_rows.top3_mean.mean()
+                row["signer_eer"] = i_rows.eer_mean.mean()
+                row["signer_chance"] = i_rows.chance.iloc[0]
+            rows.append(row)
+    return pd.DataFrame(rows).sort_values(["model", "n_points"])
+
+
+def _points_of(agg: pd.DataFrame, subset: str) -> int:
+    return int(agg[agg.subset == subset].n_points.iloc[0])

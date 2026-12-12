@@ -1,0 +1,55 @@
+# ---------------------------------------------------------------------------
+# DATA — never commit, never upload. LSA64 is CC BY-NC-SA 4.0 and the extracted
+# keypoints are a derivative work; see docs/LSA64_LICENSE_NOTES.md.
+# ---------------------------------------------------------------------------
+data/
+!data/.gitkeep
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.webm
+*.npz
+*.npy
+metadata*.csv
+
+# Model artifacts and run output (regenerable)
+checkpoints/
+runs/
+*.pt
+*.pth
+*.ckpt
+
+# Results: keep the small committed summaries, drop the bulky per-run dumps.
+results/raw/
+results/**/*.npz
+results/**/confusion_*.npy
+
+# Environments
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ipynb_checkpoints/
+.ruff_cache/
+.mypy_cache/
+
+# NOTE: configs/face_regions.yaml IS committed deliberately. It is generated
+# from the installed mediapipe, but committing it makes the exact indices
+# behind the published results auditable and lets a fresh clone resolve face
+# subsets. tests/test_face_regions.py re-derives and compares it whenever
+# mediapipe is importable, so it cannot go stale silently.
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+*.swp
+
+# Smoke-test output is throwaway; the real run writes results/ directly.
+results/smoke/

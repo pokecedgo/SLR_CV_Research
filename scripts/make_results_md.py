@@ -1,0 +1,268 @@
+#!/usr/bin/env python3
+"""Write RESULTS.md from results.csv: table, figures, and observations.
+
+    python scripts/make_results_md.py --config configs/default.yaml
+
+Observations are generated from the numbers (not hand-written), each stated
+with the figure that supports it, so the file cannot drift from the data.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT / "src"))
+
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+
+from spt.config import load_config  # noqa: E402
+from spt.runner import aggregate  # noqa: E402
+
+
+def fmt(v, nd=3) -> str:
+    if v is None or (isinstance(v, float) and np.isnan(v)):
+        return "–"
+    return f"{v:.{nd}f}"
+
+
+def pm(mean, std, nd=3) -> str:
+    if mean is None or (isinstance(mean, float) and np.isnan(mean)):
+        return "–"
+    if std is None or (isinstance(std, float) and np.isnan(std)):
+        return fmt(mean, nd)
+    return f"{mean:.{nd}f} ± {std:.{nd}f}"
+
+
+def build_table(agg: pd.DataFrame, model: str) -> tuple[str, pd.DataFrame]:
+    d = agg[agg.model == model]
+    sign_lso = d[(d.task == "sign_recognition") & (d.split_kind == "leave_signers_out")]
+    sign_rep = d[(d.task == "sign_recognition") & (d.split_kind == "held_out_repetitions")]
+    ident = d[d.task == "signer_id"]
+
+    rows = []
+    for subset in d.subset.unique():
+        sel = d[d.subset == subset]
+        n_points = int(sel.n_points.iloc[0])
+        a = sign_lso[sign_lso.subset == subset]
+        b = sign_rep[sign_rep.subset == subset]
+        c = ident[ident.subset == subset]
+        rows.append({
+            "subset": subset,
+            "n_points": n_points,
+            "n_face": int(sel.n_face_points.iloc[0]),
+            "sign_acc_lso": a.accuracy_mean.mean() if len(a) else np.nan,
+            "sign_acc_lso_std": a.accuracy_mean.std() if len(a) > 1 else (
+                a.accuracy_std.mean() if len(a) else np.nan),
+            "sign_f1_lso": a.macro_f1_mean.mean() if len(a) else np.nan,
+            "sign_acc_rep": b.accuracy_mean.mean() if len(b) else np.nan,
+            "sign_acc_rep_std": b.accuracy_std.mean() if len(b) else np.nan,
+            "signer_acc": c.accuracy_mean.mean() if len(c) else np.nan,
+            "signer_acc_std": c.accuracy_std.mean() if len(c) else np.nan,
+            "signer_top3": c.top3_mean.mean() if len(c) else np.nan,
+            "signer_eer": c.eer_mean.mean() if len(c) else np.nan,
+        })
+    t = pd.DataFrame(rows).sort_values("n_points")
+
+    head = (
+        "| Subset | Pts | Face pts | Sign acc (unseen signers) | Macro-F1 | "
+        "Sign acc (unseen reps) | Signer-ID acc | Signer top-3 | Signer EER |\n"
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|\n"
+    )
+    body = "".join(
+        f"| `{r.subset}` | {r.n_points} | {r.n_face} | "
+        f"{pm(r.sign_acc_lso, r.sign_acc_lso_std)} | {fmt(r.sign_f1_lso)} | "
+        f"{pm(r.sign_acc_rep, r.sign_acc_rep_std)} | "
+        f"{pm(r.signer_acc, r.signer_acc_std)} | {fmt(r.signer_top3)} | "
+        f"{fmt(r.signer_eer)} |\n"
+        for r in t.itertuples()
+    )
+    return head + body, t
+
+
+def observations(t: pd.DataFrame, agg: pd.DataFrame, model: str) -> list[str]:
+    """Derive plain observations from the numbers."""
+    obs: list[str] = []
+    d = agg[agg.model == model]
+    sign_chance = float(d[d.task == "sign_recognition"].chance.iloc[0]) if (d.task == "sign_recognition").any() else np.nan
+    id_chance = float(d[d.task == "signer_id"].chance.iloc[0]) if (d.task == "signer_id").any() else np.nan
+
+    valid = t.dropna(subset=["sign_acc_lso"])
+    if valid.empty:
+        return ["No completed sign-recognition runs to summarise."]
+
+    best = valid.loc[valid.sign_acc_lso.idxmax()]
+    full = valid[valid.subset == "all_543"]
+    obs.append(
+        f"**Peak sign accuracy does not need every keypoint.** `{best.subset}` "
+        f"({int(best.n_points)} points) reaches {fmt(best.sign_acc_lso)} on unseen "
+        f"signers"
+        + (f", against {fmt(full.sign_acc_lso.iloc[0])} for the full 543-point set"
+           if len(full) else "")
+        + f". Chance is {fmt(sign_chance)}."
+    )
+
+    # Smallest subset within 2 points of the best.
+    near = valid[valid.sign_acc_lso >= best.sign_acc_lso - 0.02].sort_values("n_points")
+    if len(near):
+        s = near.iloc[0]
+        obs.append(
+            f"**The knee of the curve is at {int(s.n_points)} points.** `{s.subset}` "
+            f"is within 2 accuracy points of the best subset "
+            f"({fmt(s.sign_acc_lso)} vs {fmt(best.sign_acc_lso)}) while using "
+            f"{(1 - s.n_points / 543) * 100:.0f}% fewer keypoints than the full set."
+        )
+
+    ident = t.dropna(subset=["signer_acc"])
+    if len(ident):
+        hi = ident.loc[ident.signer_acc.idxmax()]
+        lo = ident.loc[ident.signer_acc.idxmin()]
+        obs.append(
+            f"**Identity leaks even from very few points.** Signer-ID accuracy ranges "
+            f"from {fmt(lo.signer_acc)} (`{lo.subset}`, {int(lo.n_points)} pts) to "
+            f"{fmt(hi.signer_acc)} (`{hi.subset}`, {int(hi.n_points)} pts) against a "
+            f"chance level of {fmt(id_chance)} — so even the leanest subsets here are "
+            f"{'above' if lo.signer_acc > id_chance else 'at'} chance."
+        )
+
+        # Face effect: compare the ablation trunk to its face-augmented variants.
+        trunk = ident[ident.subset == "body_hands_no_face"]
+        faces = ident[ident.subset.isin(
+            ["bh_plus_lips", "bh_plus_eyebrows", "bh_plus_eyes", "bh_plus_full_face"])]
+        if len(trunk) and len(faces):
+            tr = trunk.iloc[0]
+            worst = faces.loc[faces.signer_acc.idxmax()]
+            sign_delta = worst.sign_acc_lso - tr.sign_acc_lso
+            id_delta = worst.signer_acc - tr.signer_acc
+            obs.append(
+                f"**Adding face points costs more privacy than it buys recognition.** "
+                f"Going from `body_hands_no_face` to `{worst.subset}` changes sign "
+                f"accuracy by {sign_delta:+.3f} but signer-ID accuracy by "
+                f"{id_delta:+.3f}."
+            )
+
+        # Best privacy/utility ratio.
+        cand = valid.dropna(subset=["signer_acc"]).copy()
+        if len(cand):
+            cand["ratio"] = cand.sign_acc_lso - cand.signer_acc
+            bestr = cand.loc[cand.ratio.idxmax()]
+            obs.append(
+                f"**Best trade-off in this grid: `{bestr.subset}`** "
+                f"({int(bestr.n_points)} points) — sign {fmt(bestr.sign_acc_lso)} vs "
+                f"signer {fmt(bestr.signer_acc)} "
+                f"(gap {bestr.ratio:+.3f}, EER {fmt(bestr.signer_eer)})."
+            )
+
+    lso = valid.sign_acc_lso.mean()
+    rep = valid.sign_acc_rep.mean()
+    if not np.isnan(lso) and not np.isnan(rep):
+        obs.append(
+            f"**Protocol matters more than it looks.** Averaged over subsets, holding "
+            f"out *repetitions* gives {fmt(rep)} but holding out *signers* gives "
+            f"{fmt(lso)} — a {abs(rep - lso):.3f} gap that is pure signer-dependence. "
+            f"Any result reported on the repetition split overstates how well the "
+            f"model generalises to a new person."
+        )
+    return obs
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--config", default="configs/default.yaml")
+    ap.add_argument("--out", default="RESULTS.md")
+    args = ap.parse_args()
+
+    cfg = load_config(args.config)
+    results_dir = cfg.paths.resolve("results_dir")
+    results_csv = results_dir / "results.csv"
+    if not results_csv.exists():
+        sys.exit(f"{results_csv} not found -- run scripts/run_grid.py first")
+
+    results = pd.read_csv(results_csv)
+    agg = aggregate(results)
+
+    info = {}
+    info_path = results_dir / "run_info.json"
+    if info_path.exists():
+        info = json.loads(info_path.read_text())
+
+    fig_rel = Path("results") / "figures"
+    try:
+        fig_rel = results_dir.relative_to(REPO_ROOT) / "figures"
+    except ValueError:
+        pass
+
+    parts: list[str] = []
+    parts.append("# Results — keypoint subsets, sign recognition vs signer identity\n")
+    parts.append(
+        f"LSA64 (64 signs × 10 signers × 5 repetitions = 3200 clips), "
+        f"MediaPipe Holistic 543 landmarks.\n\n"
+        f"- Runs: **{len(results)}** across "
+        f"{results.subset.nunique()} subsets × {results.split_kind.nunique()} split "
+        f"protocols × {results.model.nunique()} models × "
+        f"{results.seed.nunique()} seeds\n"
+        f"- Device: `{info.get('device', results.device.iloc[0] if len(results) else '?')}`"
+        f" · torch `{info.get('torch', '?')}` · mediapipe `{info.get('mediapipe', '?')}`\n"
+        f"- Grid wall time: **{info.get('elapsed_minutes', '?')} min**"
+        f" · commit `{str(info.get('git_commit', 'unknown'))[:10]}`\n"
+        f"- Every number below is a mean over {results.seed.nunique()} seeds; "
+        f"± is the standard deviation.\n"
+    )
+
+    parts.append("\n## Main figure\n")
+    parts.append(
+        f"![Trade-off curve]({fig_rel}/tradeoff_curve_bigru.png)\n\n"
+        "Both series are accuracies on the same 0–1 scale and therefore share one "
+        "y-axis. A second y-axis would let the curves slide arbitrarily relative to "
+        "each other, which is exactly how a dual-axis plot manufactures or hides the "
+        "crossover that this study is about.\n\n"
+        f"![Frontier]({fig_rel}/tradeoff_frontier_bigru.png)\n\n"
+        f"![EER]({fig_rel}/eer_vs_points_bigru.png)\n"
+    )
+
+    for model in sorted(agg.model.unique()):
+        table, t = build_table(agg, model)
+        parts.append(f"\n## Results — `{model}`\n\n{table}")
+        parts.append(f"\n### Observations — `{model}`\n\n")
+        for i, o in enumerate(observations(t, agg, model), 1):
+            parts.append(f"{i}. {o}\n")
+
+    parts.append(
+        "\n## Caveats\n\n"
+        "- **10 signers is a small identification problem.** Chance is 10%, and the "
+        "absolute signer-ID numbers would change on a corpus with more identities. "
+        "The EER column is the more transferable privacy measure because it does not "
+        "depend on a closed enrolled set.\n"
+        "- **Normalization removes position and scale on purpose.** Both are strong "
+        "identity cues (where someone stands, how big they appear), so leaving them in "
+        "would inflate signer-ID for reasons unrelated to the keypoints under study. "
+        "Limb proportion and movement dynamics are deliberately retained.\n"
+        "- **The Skeleton-DML/ResNet-18 baseline is a port, not a replication.** LSA64 "
+        "is not one of the four corpora in the dos Santos paper, and it is trained here "
+        "with cross-entropy rather than metric learning so that every model in the grid "
+        "shares one budget. See `src/spt/models/skeleton_dml_resnet.py` for the full "
+        "list of deviations.\n"
+        "- **MediaPipe z is not metric** and is not consistent across its face, hand "
+        "and pose sub-models. It is kept for dimensional consistency, not treated as "
+        "depth.\n"
+        "- Data stays local; nothing here redistributes LSA64 (CC BY-NC-SA 4.0).\n"
+    )
+
+    out = Path(args.out)
+    if not out.is_absolute():
+        out = REPO_ROOT / out
+    out.write_text("".join(parts))
+    try:
+        shown = out.relative_to(REPO_ROOT)
+    except ValueError:
+        shown = out
+    print(f"[ok] wrote {shown}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

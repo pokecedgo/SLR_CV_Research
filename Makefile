@@ -1,0 +1,60 @@
+PY      := ./.venv/bin/python
+STREAMLIT := ./.venv/bin/streamlit
+CONFIG  ?= configs/default.yaml
+PORT    ?= 8501
+
+.DEFAULT_GOAL := help
+.PHONY: help setup face-regions download metadata extract grid plot results \
+        dashboard test smoke all clean-cache
+
+help:  ## Show available targets
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
+	  | awk 'BEGIN {FS=":.*?## "}; {printf "  \033[1m%-14s\033[0m %s\n", $$1, $$2}'
+
+setup:  ## Create the venv (Python 3.11) and install dependencies
+	uv venv --python 3.11 .venv
+	VIRTUAL_ENV=.venv uv pip install -r requirements.txt
+	$(MAKE) face-regions
+
+face-regions:  ## Regenerate configs/face_regions.yaml from the installed mediapipe
+	$(PY) scripts/derive_face_regions.py
+
+download:  ## Download LSA64 (CC BY-NC-SA 4.0 -- read docs/LSA64_LICENSE_NOTES.md)
+	$(PY) scripts/download_lsa64.py --dest data/raw
+
+metadata:  ## Build the metadata CSV (path, sign_id, signer_id, repetition)
+	$(PY) scripts/build_metadata.py --config $(CONFIG)
+
+extract:  ## Run MediaPipe Holistic over every video (resumable, parallel)
+	$(PY) scripts/extract_keypoints.py --config $(CONFIG)
+
+grid:  ## Run the full subset x split x model x seed grid
+	$(PY) scripts/run_grid.py --config $(CONFIG)
+
+plot:  ## Build the trade-off figures from results.csv
+	$(PY) scripts/make_plot.py --config $(CONFIG)
+
+results:  ## Write RESULTS.md from results.csv
+	$(PY) scripts/make_results_md.py --config $(CONFIG)
+
+dashboard:  ## Launch the local Streamlit dashboard in your browser
+	$(STREAMLIT) run app/dashboard.py --server.port $(PORT)
+
+test:  ## Run the test suite
+	$(PY) -m pytest -q
+
+smoke:  ## End-to-end pipeline check on 2 signers x 5 signs
+	$(PY) scripts/build_metadata.py --config configs/smoke.yaml
+	$(PY) scripts/extract_keypoints.py --config configs/smoke.yaml
+	$(PY) scripts/run_grid.py --config configs/smoke.yaml
+	$(PY) scripts/make_plot.py --config configs/smoke.yaml
+
+all:  ## metadata -> extract -> grid -> plot -> RESULTS.md
+	$(MAKE) metadata CONFIG=$(CONFIG)
+	$(MAKE) extract  CONFIG=$(CONFIG)
+	$(MAKE) grid     CONFIG=$(CONFIG)
+	$(MAKE) plot     CONFIG=$(CONFIG)
+	$(MAKE) results  CONFIG=$(CONFIG)
+
+clean-cache:  ## Delete the preprocessed clip cache (keeps raw keypoints)
+	rm -f data/clip_cache_*.npz

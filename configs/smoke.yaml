@@ -1,0 +1,86 @@
+# Smoke test: 2 signers x 5 signs x 5 reps = 50 clips.
+# Proves the whole pipeline end to end in a couple of minutes before the
+# 3200-clip run. Accuracy numbers from this config are meaningless -- the
+# point is that every stage runs, shapes line up and no split leaks.
+#
+#   make smoke
+
+tag: "smoke"
+
+seeds: [0]
+
+# A spread of subset sizes: the extremes plus the reference baselines.
+subsets:
+  - all_543
+  - dos_santos_75
+  - hands_only
+  - wrists_2
+
+paths:
+  data_root: data/raw/lsa64
+  metadata_csv: data/smoke_metadata.csv
+  keypoints_dir: data/keypoints          # shared with the full run; resumable
+  results_dir: results/smoke
+  checkpoints_dir: checkpoints/smoke
+
+dataset:
+  name: lsa64
+  # Explicit, not "auto": a 5-sign slice cannot satisfy the 64/10/5 cardinality
+  # check that inference relies on. This order was established by running the
+  # full-corpus inference in scripts/build_metadata.py.
+  field_order: sign_signer_repetition
+  sign_labels_csv: configs/lsa64_sign_labels.csv
+
+subsample:
+  signs: [1, 2, 3, 4, 5]
+  signers: [1, 2]
+
+pose:
+  estimator: mediapipe_holistic
+  min_detection_confidence: 0.4
+  min_tracking_confidence: 0.4
+  model_complexity: 1
+
+extraction:
+  workers: 6
+  dtype: float32
+  trim_idle: true
+  overwrite: false
+
+features:
+  n_frames: 32
+  normalize: true
+  impute: true
+  use_velocity: true
+
+# Only 2 signers, so leave-signers-out gets 2 folds and signer ID is a
+# 2-way problem (chance 50%). Both are degenerate but exercise the code paths.
+splits:
+  - kind: leave_signers_out
+    n_folds: 2
+    n_val_signers: 0
+  - kind: held_out_repetitions
+    train_reps: [1, 2, 3]
+    val_reps: [4]
+    test_reps: [5]
+  - kind: signer_id_held_out_signs
+    n_test_signs: 2
+    n_val_signs: 1
+
+models:
+  - name: bigru
+    hidden: 64
+    layers: 1
+    dropout: 0.2
+  - name: skeleton_dml_resnet18
+    pretrained: true
+
+training:
+  epochs: 3
+  batch_size: 8
+  lr: 0.001
+  weight_decay: 0.0001
+  warmup_epochs: 0
+  grad_clip: 1.0
+  num_workers: 0
+  device: auto
