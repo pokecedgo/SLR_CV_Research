@@ -1,0 +1,23 @@
+# Theme is pinned rather than inherited from the OS.
+#
+# The dashboard's palette is deliberate and semantic: blue is the capability we
+# want to keep (reading the sign), orange is the risk we want to remove
+# (identifying the person), on a light instrument-panel surface. Letting
+# Streamlit follow a viewer's dark mode would invert the surface while the
+# injected CSS kept its dark ink, making the headline unreadable.
+
+[theme]
+base = "light"
+primaryColor = "#2a78d6"            # SIGNAL — recognition
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f5f6f8"
+textColor = "#10151c"
+font = "sans serif"
+
+[browser]
+gatherUsageStats = false
+
+[server]
+# This is a local research tool over participant video. Do not expose it.
+address = "localhost"
+headless = false

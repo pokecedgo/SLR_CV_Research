@@ -4,12 +4,9 @@
     make dashboard
     # or: streamlit run app/dashboard.py
 
-Four tabs:
-  Skeleton   pick a clip and a subset, scrub or play the skeleton using only
-             that subset's points -- the intuition pump for the whole study
-  Results    the full results table, filterable, with CSV download
-  Trade-off  the main figure, rebuilt live from results.csv
-  Confusion  per-subset confusion matrices
+Written to be readable by someone who has never heard of this project: the
+header states the finding in a sentence, and every tab opens with a plain
+explanation of what is on screen. Wording lives in app/explain.py.
 """
 
 from __future__ import annotations
@@ -20,6 +17,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
+sys.path.insert(0, str(REPO_ROOT / "app"))
 
 import matplotlib  # noqa: E402
 
@@ -29,17 +27,91 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
-from spt import features, layout  # noqa: E402
+import explain  # noqa: E402
+from spt import layout  # noqa: E402
 from spt.config import load_config  # noqa: E402
 from spt.extract import load_clip, npz_path  # noqa: E402
 from spt.subsets import load_subsets  # noqa: E402
 
-BLUE, ORANGE, AQUA = "#2a78d6", "#eb6834", "#1baf7a"
-INK, INK_2, INK_MUTED = "#0b0b0b", "#52514e", "#8a8984"
-GRID, SURFACE = "#e4e3df", "#fcfcfb"
+# Semantic, not decorative: blue is the capability we want to keep (reading the
+# sign), orange is the risk we want to remove (identifying the person). Both are
+# from the validated colour-blind-safe categorical set.
+SIGNAL = "#2a78d6"
+RISK = "#eb6834"
+SUPPORT = "#1baf7a"
+INK = "#10151c"
+INK_SOFT = "#5a626e"
+RULE = "#dfe3e8"
+PAPER = "#f5f6f8"
+CANVAS = "#ffffff"
 
-st.set_page_config(page_title="Keypoints: sign vs signer", layout="wide",
-                   initial_sidebar_state="expanded")
+st.set_page_config(
+    page_title="Sign vs signer — keypoint trade-off",
+    page_icon="◍",
+    layout="wide",
+    initial_sidebar_state="collapsed",
+)
+
+CSS = f"""
+<style>
+  .block-container {{ padding-top: 2.2rem; max-width: 1280px; }}
+  html, body, [class*="css"] {{
+      font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+  }}
+  .lede {{
+      font-family: Charter, "Iowan Old Style", Georgia, serif;
+      font-size: 1.02rem; line-height: 1.62; color: {INK_SOFT};
+      max-width: 68ch;
+  }}
+  .lede strong {{ color: {INK}; font-weight: 600; }}
+  h1.masthead {{
+      font-size: 2.1rem; font-weight: 600; letter-spacing: -0.02em;
+      color: {INK}; margin: 0 0 .4rem 0; line-height: 1.15;
+  }}
+  .answer {{
+      border-top: 2px solid {INK}; border-bottom: 1px solid {RULE};
+      padding: 1.4rem 0 1.5rem 0; margin: 1.6rem 0 .6rem 0;
+  }}
+  .answer .line {{
+      font-family: Charter, "Iowan Old Style", Georgia, serif;
+      font-size: 1.22rem; line-height: 1.75; color: {INK_SOFT};
+      max-width: 72ch;
+  }}
+  .big {{
+      font-family: "Avenir Next", Avenir, sans-serif;
+      font-weight: 600; letter-spacing: -0.03em; font-size: 2.45rem;
+      line-height: 1; vertical-align: -0.12em; padding: 0 .06em;
+  }}
+  .keep {{ color: {SIGNAL}; }}
+  .leak {{ color: {RISK}; }}
+  .quiet {{ color: {INK_SOFT}; font-size: .86rem; line-height: 1.5; }}
+  .pending {{
+      display: inline-block; font-size: .76rem; color: {INK_SOFT};
+      border: 1px solid {RULE}; border-radius: 2px;
+      padding: .14rem .5rem; margin-left: .4rem; vertical-align: .35em;
+  }}
+  .ladder {{ margin: .4rem 0 0 0; }}
+  .ladder td {{
+      font-size: .72rem; color: {INK_SOFT}; padding: 0 .55rem 0 0;
+      white-space: nowrap;
+  }}
+  .ladder td.hit {{ color: {SIGNAL}; font-weight: 600; }}
+
+  /* Streamlit's own Deploy button: say what it does before someone clicks it. */
+  [data-testid="stAppDeployButton"] {{ position: relative; }}
+  [data-testid="stAppDeployButton"]:hover::after {{
+      content: "Deploy publishes this app to Streamlit's public cloud. "
+               "Don't use it — the sign-language videos must stay on this computer. "
+               "This dashboard is for localhost only.";
+      position: absolute; top: 2.3rem; right: 0; width: 20rem;
+      background: {INK}; color: #fff; font-size: .78rem; line-height: 1.45;
+      font-family: "Avenir Next", Avenir, sans-serif;
+      padding: .6rem .7rem; border-radius: 4px; z-index: 9999;
+      white-space: normal; text-align: left;
+      box-shadow: 0 6px 20px rgba(0,0,0,.22);
+  }}
+</style>
+"""
 
 
 # --------------------------------------------------------------------------
@@ -52,7 +124,7 @@ def get_config(path: str):
 
 @st.cache_data(show_spinner=False)
 def get_subsets() -> dict:
-    return {n: s for n, s in load_subsets().items()}
+    return dict(load_subsets())
 
 
 @st.cache_data(show_spinner=False)
@@ -61,23 +133,16 @@ def get_metadata(path: str) -> pd.DataFrame:
 
 
 def results_fingerprint(results_dir: Path) -> str:
-    """Name+mtime+size of every results file, so a finished grid busts the cache."""
-    parts = [
+    """Name+mtime+size of every results file, so a finished run busts the cache."""
+    return "|".join(
         f"{p.name}:{p.stat().st_mtime_ns}:{p.stat().st_size}"
         for p in sorted(Path(results_dir).glob("results*.csv"))
-    ]
-    return "|".join(parts)
+    )
 
 
 @st.cache_data(show_spinner=False)
 def get_results(results_dir: str, fingerprint: str) -> pd.DataFrame | None:
-    """Every completed grid in the directory, merged.
-
-    The BiGRU grid and the ResNet baseline grid write separate results*.csv
-    files; both should appear here. `fingerprint` is unused inside the function
-    but is part of the cache key, so a grid finishing while the dashboard is
-    open invalidates the cache instead of showing stale numbers.
-    """
+    """Every grid in the directory, merged. `fingerprint` is cache-key only."""
     del fingerprint
     from spt.runner import load_all_results
 
@@ -88,11 +153,22 @@ def get_results(results_dir: str, fingerprint: str) -> pd.DataFrame | None:
 
 
 @st.cache_data(show_spinner=False)
-def get_clip(kp_dir: str, clip_id: str, trim: bool, normalize: bool):
-    coords, mask, meta = load_clip(npz_path(Path(kp_dir), clip_id), trim=trim)
-    if normalize:
-        coords, _ = features.normalize(coords, mask)
-    return coords, mask, meta
+def get_clip(kp_dir: str, clip_id: str):
+    """Raw, untrimmed keypoints so frame i lines up with video frame i."""
+    return load_clip(npz_path(Path(kp_dir), clip_id), trim=False)
+
+
+@st.cache_data(show_spinner=False, max_entries=64)
+def get_video_frame(video_path: str, frame_idx: int):
+    import cv2
+
+    cap = cv2.VideoCapture(video_path)
+    cap.set(cv2.CAP_PROP_POS_FRAMES, int(frame_idx))
+    ok, frame = cap.read()
+    cap.release()
+    if not ok:
+        return None
+    return cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
 
 
 @st.cache_data(show_spinner=False)
@@ -101,346 +177,463 @@ def get_connections() -> dict:
     try:
         import mediapipe as mp
 
-        pose = [(a + layout.POSE_START, b + layout.POSE_START)
-                for a, b in mp.solutions.pose.POSE_CONNECTIONS]
-        lh = [(a + layout.LHAND_START, b + layout.LHAND_START)
-              for a, b in mp.solutions.hands.HAND_CONNECTIONS]
-        rh = [(a + layout.RHAND_START, b + layout.RHAND_START)
-              for a, b in mp.solutions.hands.HAND_CONNECTIONS]
-        return {"pose": pose, "left_hand": lh, "right_hand": rh}
+        return {
+            "pose": [(a + layout.POSE_START, b + layout.POSE_START)
+                     for a, b in mp.solutions.pose.POSE_CONNECTIONS],
+            "left_hand": [(a + layout.LHAND_START, b + layout.LHAND_START)
+                          for a, b in mp.solutions.hands.HAND_CONNECTIONS],
+            "right_hand": [(a + layout.RHAND_START, b + layout.RHAND_START)
+                           for a, b in mp.solutions.hands.HAND_CONNECTIONS],
+        }
     except Exception:
         return {"pose": [], "left_hand": [], "right_hand": []}
 
 
+REGION_COLOR = {"face": SUPPORT, "pose": SIGNAL,
+                "left_hand": RISK, "right_hand": RISK}
+
+
 # --------------------------------------------------------------------------
-# Skeleton rendering
+# Drawing
 # --------------------------------------------------------------------------
-REGION_COLOR = {
-    "face": AQUA,
-    "pose": BLUE,
-    "left_hand": ORANGE,
-    "right_hand": ORANGE,
-    "derived": INK_MUTED,
-}
-
-
-def draw_frame(ax, coords, mask, keep: set[int], show_bones: bool, bounds):
-    ax.clear()
-    ax.set_facecolor(SURFACE)
-    ax.set_aspect("equal")
-    ax.axis("off")
-    x0, x1, y0, y1 = bounds
-    ax.set_xlim(x0, x1)
-    ax.set_ylim(y1, y0)  # image coords: y grows downward
-
+def draw_points(ax, coords_px, mask, keep, show_bones, point_scale=1.0):
     if show_bones:
         for region, edges in get_connections().items():
             for a, b in edges:
                 if a in keep and b in keep and mask[a] and mask[b]:
-                    ax.plot([coords[a, 0], coords[b, 0]],
-                            [coords[a, 1], coords[b, 1]],
-                            color=REGION_COLOR[region], linewidth=1.6,
-                            alpha=0.75, zorder=2, solid_capstyle="round")
-
+                    ax.plot([coords_px[a, 0], coords_px[b, 0]],
+                            [coords_px[a, 1], coords_px[b, 1]],
+                            color=REGION_COLOR[region], linewidth=1.9 * point_scale,
+                            alpha=.85, zorder=3, solid_capstyle="round")
     idx = np.array(sorted(keep), dtype=int)
     vis = idx[mask[idx]]
     if len(vis):
-        colors = [REGION_COLOR[layout.region_of(i)] for i in vis]
-        sizes = [34 if layout.region_of(i) != "face" else 7 for i in vis]
-        ax.scatter(coords[vis, 0], coords[vis, 1], s=sizes, c=colors,
-                   zorder=3, edgecolors=SURFACE, linewidths=0.6)
+        ax.scatter(
+            coords_px[vis, 0], coords_px[vis, 1],
+            s=[(30 if layout.region_of(i) != "face" else 6) * point_scale for i in vis],
+            c=[REGION_COLOR[layout.region_of(i)] for i in vis],
+            zorder=4, edgecolors="white", linewidths=.5 * point_scale,
+        )
 
-    hidden = idx[~mask[idx]]
-    if len(hidden):
-        ax.scatter([], [])  # keep legend stable
+
+def figure_over_video(frame_rgb, coords_norm, mask, keep, show_bones):
+    """Keypoints drawn on the real video frame."""
+    h, w = frame_rgb.shape[:2]
+    px = coords_norm.copy()
+    px[:, 0] *= w
+    px[:, 1] *= h
+    fig, ax = plt.subplots(figsize=(5.2, 5.2 * h / w), facecolor=CANVAS)
+    ax.imshow(frame_rgb)
+    draw_points(ax, px, mask, keep, show_bones)
+    ax.set_xlim(0, w)
+    ax.set_ylim(h, 0)
+    ax.axis("off")
+    fig.tight_layout(pad=0.1)
+    return fig
+
+
+def figure_points_only(coords_norm, mask, keep, show_bones, bounds, aspect):
+    """The same points with the video removed -- what the model actually gets."""
+    fig, ax = plt.subplots(figsize=(5.2, 5.2 * aspect), facecolor=CANVAS)
+    ax.set_facecolor(CANVAS)
+    draw_points(ax, coords_norm, mask, keep, show_bones)
+    x0, x1, y0, y1 = bounds
+    ax.set_xlim(x0, x1)
+    ax.set_ylim(y1, y0)
+    ax.axis("off")
+    fig.tight_layout(pad=0.1)
+    return fig
 
 
 def clip_bounds(coords, mask, keep):
     idx = np.array(sorted(keep), dtype=int)
-    pts = coords[:, idx, :2]
-    m = mask[:, idx]
+    pts, m = coords[:, idx, :2], mask[:, idx]
     if not m.any():
-        return (-2, 2, -2, 2)
+        return (0.0, 1.0, 0.0, 1.0)
     xs, ys = pts[..., 0][m], pts[..., 1][m]
-    px = 0.12 * max(xs.ptp(), ys.ptp(), 1e-3)
     cx, cy = (xs.max() + xs.min()) / 2, (ys.max() + ys.min()) / 2
-    half = max(xs.ptp(), ys.ptp()) / 2 + px
+    half = max(xs.max() - xs.min(), ys.max() - ys.min()) / 2
+    half = max(half, 1e-3) * 1.18
     return (cx - half, cx + half, cy - half, cy + half)
 
 
 # --------------------------------------------------------------------------
-# App
+# Header
 # --------------------------------------------------------------------------
-def main() -> None:
-    st.sidebar.markdown("### Configuration")
-    cfg_files = sorted(p.name for p in (REPO_ROOT / "configs").glob("*.yaml")
-                       if p.name not in {"subsets.yaml", "face_regions.yaml"})
-    cfg_name = st.sidebar.selectbox("Config", cfg_files,
-                                    index=cfg_files.index("default.yaml")
-                                    if "default.yaml" in cfg_files else 0)
-    cfg = get_config(f"configs/{cfg_name}")
+def render_header(head: explain.Headline | None, subsets: dict, n_runs: int):
+    st.markdown(
+        '<h1 class="masthead">Can a computer read the sign '
+        "without recognising the signer?</h1>",
+        unsafe_allow_html=True,
+    )
+    st.markdown(f'<div class="lede">{explain.WHAT_THIS_IS}</div>',
+                unsafe_allow_html=True)
 
-    kp_dir = cfg.paths.resolve("keypoints_dir")
-    meta_csv = cfg.paths.resolve("metadata_csv")
-    results_dir = cfg.paths.resolve("results_dir")
+    if head is None:
+        st.markdown(
+            '<div class="answer"><div class="line">No results yet. '
+            "Run <code>make grid</code> — this panel fills in with the headline "
+            "number as soon as the first experiments finish.</div></div>",
+            unsafe_allow_html=True,
+        )
+        return
 
-    subsets = get_subsets()
+    provisional = (
+        '<span class="pending">still running — numbers may shift</span>'
+        if not head.complete else ""
+    )
+    signer_txt = (
+        f'<span class="big leak">{head.signer_accuracy:.0%}</span> of the time'
+        if not np.isnan(head.signer_accuracy) else "an amount not yet measured"
+    )
+    chance_txt = (
+        f"A random guess would be right {head.signer_chance:.0%} of the time, "
+        f"so identity is still coming through about "
+        f"<strong>{head.times_chance:.0f}× more often than chance</strong>."
+        if not np.isnan(head.signer_accuracy) else ""
+    )
 
     st.markdown(
-        "<h2 style='margin-bottom:0'>How many keypoints recognise a sign "
-        "but not the signer?</h2>"
-        f"<p style='color:{INK_2};margin-top:4px'>LSA64 · MediaPipe Holistic · "
-        "all data local</p>",
+        f"""
+<div class="answer">
+  <div class="line">
+    Just <span class="big keep">{head.n_points}</span> of the 543 tracked points
+    are enough to name the sign
+    <span class="big keep">{head.sign_accuracy:.0%}</span> of the time —
+    tested on people the model had never seen.{provisional}
+    <br><br>
+    But those same {head.n_points} points still reveal <em>who</em> was signing
+    {signer_txt}. {chance_txt}
+  </div>
+</div>
+""",
         unsafe_allow_html=True,
     )
 
-    tab_skel, tab_res, tab_trade, tab_conf = st.tabs(
-        ["Skeleton", "Results", "Trade-off", "Confusion"]
+    order = sorted(subsets.values(), key=lambda s: s.n_points)
+    cells = "".join(
+        f'<td class="{"hit" if s.n_points == head.n_points else ""}">{s.n_points}</td>'
+        for s in order
+    )
+    st.markdown(
+        f'<table class="ladder"><tr><td>keypoints tested:</td>{cells}</tr></table>'
+        f'<div class="quiet" style="margin-top:.5rem">'
+        f"Best accuracy of any subset was {head.best_sign_accuracy:.0%} "
+        f"(<code>{head.best_subset}</code>). The highlighted {head.n_points}-point set "
+        f"(<code>{head.subset}</code>) is the smallest that stays within "
+        f"{explain.GOOD_ENOUGH_MARGIN:.0%} of it — that is "
+        f"{head.reduction_pct:.0f}% fewer points. Based on {n_runs} training runs."
+        f"</div>",
+        unsafe_allow_html=True,
     )
 
-    # ---------------------------------------------------------------- skeleton
-    with tab_skel:
-        if not meta_csv.exists():
-            st.warning(f"No metadata at `{meta_csv}`. Run `make metadata` first.")
-        else:
-            df = get_metadata(str(meta_csv))
-            c1, c2, c3 = st.columns([2, 2, 2])
 
-            with c1:
-                signs = sorted(df.sign_id.unique())
-                labels = (df.drop_duplicates("sign_id")
-                            .set_index("sign_id").sign_label.to_dict())
-                sign = st.selectbox(
-                    "Sign", signs,
-                    format_func=lambda s: f"{s:02d} — {labels.get(s, '?')}")
-            with c2:
-                sub_df = df[df.sign_id == sign]
-                signer = st.selectbox("Signer", sorted(sub_df.signer_id.unique()))
-            with c3:
-                rep_df = sub_df[sub_df.signer_id == signer]
-                rep = st.selectbox("Repetition", sorted(rep_df.repetition.unique()))
+def render_number_guide():
+    with st.expander("What do these numbers mean?"):
+        st.markdown(
+            "".join(
+                f"**{name}** — {what}  \n<span class='quiet'>{how}</span>\n\n"
+                for name, what, how in explain.NUMBERS_GUIDE
+            ),
+            unsafe_allow_html=True,
+        )
+        st.markdown(explain.PROTOCOL_NOTE)
+    with st.expander("What is LSA64?"):
+        st.markdown(explain.WHAT_IS_LSA64)
+    with st.expander("What does the “Deploy” button at the top right do?"):
+        st.markdown(explain.DEPLOY_BUTTON_EXPLAINER)
 
-            row = rep_df[rep_df.repetition == rep].iloc[0]
-            clip_id = row.clip_id
 
-            c4, c5, c6 = st.columns([3, 2, 2])
-            with c4:
-                order = sorted(subsets, key=lambda n: subsets[n].n_points)
-                subset_name = st.selectbox(
-                    "Keypoint subset", order,
-                    index=order.index("all_543") if "all_543" in order else 0,
-                    format_func=lambda n: f"{n} ({subsets[n].n_points} pts)")
-            with c5:
-                show_bones = st.checkbox("Draw bones", value=True)
-                normalize = st.checkbox("Normalized view", value=True,
-                                        help="Shoulder-centred and shoulder-scaled, "
-                                             "as the model sees it")
-            with c6:
-                trim = st.checkbox("Trim idle frames", value=cfg.extraction.trim_idle)
+# --------------------------------------------------------------------------
+# Tabs
+# --------------------------------------------------------------------------
+def tab_watch(cfg, subsets, kp_dir, meta_csv):
+    st.markdown(explain.TAB_HELP["watch"])
+    if not meta_csv.exists():
+        st.info(f"No clip list yet at `{meta_csv}`. Run `make metadata`.")
+        return
 
-            subset = subsets[subset_name]
-            st.caption(f"**{subset.describe()}** — {subset.comment}")
+    df = get_metadata(str(meta_csv))
+    c1, c2, c3, c4 = st.columns([3, 2, 2, 3])
+    with c1:
+        labels = df.drop_duplicates("sign_id").set_index("sign_id").sign_label.to_dict()
+        sign = st.selectbox("Which sign", sorted(df.sign_id.unique()),
+                            format_func=lambda s: f"{labels.get(s, '?')}  (#{s:02d})")
+    sub_df = df[df.sign_id == sign]
+    with c2:
+        signer = st.selectbox("Which person", sorted(sub_df.signer_id.unique()),
+                              format_func=lambda p: f"Person {p}")
+    rep_df = sub_df[sub_df.signer_id == signer]
+    with c3:
+        rep = st.selectbox("Which attempt", sorted(rep_df.repetition.unique()),
+                           format_func=lambda r: f"Attempt {r}")
+    with c4:
+        order = sorted(subsets, key=lambda n: subsets[n].n_points)
+        subset_name = st.selectbox(
+            "How many keypoints", order,
+            index=order.index("all_543") if "all_543" in order else 0,
+            format_func=lambda n: f"{subsets[n].n_points} points — {n}")
 
-            path = npz_path(kp_dir, clip_id)
-            if not path.exists():
-                st.warning(
-                    f"No extracted keypoints for `{clip_id}`.\n\n"
-                    "Run `make extract` (or wait for it to finish)."
-                )
-            else:
-                coords, mask, meta = get_clip(str(kp_dir), clip_id, trim, normalize)
-                keep = set(int(i) for i in subset.indices)
-                bounds = clip_bounds(coords, mask, keep)
-                T = coords.shape[0]
+    row = rep_df[rep_df.repetition == rep].iloc[0]
+    subset = subsets[subset_name]
+    path = npz_path(kp_dir, row.clip_id)
+    if not path.exists():
+        st.info(f"Keypoints for `{row.clip_id}` not extracted yet. Run `make extract`.")
+        return
 
-                frame = st.slider("Frame", 0, max(0, T - 1), 0)
-                left, right = st.columns([3, 2])
+    coords, mask, meta = get_clip(str(kp_dir), row.clip_id)
+    keep = {int(i) for i in subset.indices}
+    n_frames = coords.shape[0]
 
-                with left:
-                    fig, ax = plt.subplots(figsize=(5.4, 5.4), facecolor=SURFACE)
-                    draw_frame(ax, coords[frame], mask[frame], keep, show_bones, bounds)
-                    st.pyplot(fig, width='stretch')
-                    plt.close(fig)
+    opt1, opt2 = st.columns([3, 2])
+    with opt1:
+        frame = st.slider("Frame", 0, max(0, n_frames - 1), min(n_frames // 2, n_frames - 1))
+    with opt2:
+        show_bones = st.checkbox("Join the dots", value=True)
 
-                    if st.button("▶ Render animation (GIF)"):
-                        with st.spinner("rendering…"):
-                            st.image(render_gif(coords, mask, keep, show_bones,
-                                                bounds, meta.get("fps", 60)))
+    video_path = Path(meta.get("source", ""))
+    left, right = st.columns(2)
 
-                with right:
-                    st.markdown("**Clip**")
-                    st.write({
-                        "clip_id": clip_id,
-                        "sign": f"{row.sign_id} — {row.sign_label}",
-                        "signer": int(row.signer_id),
-                        "repetition": int(row.repetition),
-                        "frames shown": T,
-                        "source frames": meta.get("n_frames"),
-                        "fps": meta.get("fps"),
-                    })
-                    vis = mask[frame][np.array(sorted(keep), dtype=int)]
-                    st.metric("Points visible this frame",
-                              f"{int(vis.sum())} / {subset.n_points}")
-                    counts = subset.region_counts
-                    st.markdown("**Composition**")
-                    st.dataframe(
-                        pd.DataFrame(
-                            [{"region": k, "points": v} for k, v in counts.items() if v]
-                            + ([{"region": "derived", "points": len(subset.derived)}]
-                               if subset.derived else [])
-                        ),
-                        hide_index=True, width='stretch',
-                    )
-
-    # ----------------------------------------------------------------- results
-    with tab_res:
-        res = get_results(str(results_dir), results_fingerprint(results_dir))
-        if res is None:
-            st.warning(f"No results in `{results_dir}`. Run `make grid` first.")
-        else:
-            st.caption(
-                f"{len(res)} runs · "
-                + " · ".join(f"{m}: {n}" for m, n in res.model.value_counts().items())
+    with left:
+        st.markdown("**The real video, with the keypoints drawn on it**")
+        frame_rgb = get_video_frame(str(video_path), frame) if video_path.exists() else None
+        if frame_rgb is None:
+            st.info(
+                "Video file not found, so only the keypoint view is available.\n\n"
+                f"Expected at `{video_path}`."
             )
-            c1, c2, c3 = st.columns(3)
-            models = c1.multiselect("Model", sorted(res.model.unique()),
-                                    default=sorted(res.model.unique()))
-            tasks = c2.multiselect("Task", sorted(res.task.unique()),
-                                   default=sorted(res.task.unique()))
-            splits = c3.multiselect("Split", sorted(res.split_kind.unique()),
-                                    default=sorted(res.split_kind.unique()))
-            f = res[res.model.isin(models) & res.task.isin(tasks)
-                    & res.split_kind.isin(splits)]
-
-            from spt.runner import aggregate
-
-            st.markdown("**Aggregated over seeds** (mean ± std)")
-            agg = aggregate(f)
-            show = agg[["subset", "n_points", "n_face_points", "task", "split_kind",
-                        "model", "accuracy_mean", "accuracy_std", "macro_f1_mean",
-                        "top3_mean", "eer_mean", "chance", "accuracy_count"]]
-            st.dataframe(show.round(4), hide_index=True, width='stretch',
-                         height=420)
-            st.download_button("Download results.csv", f.to_csv(index=False),
-                               "results.csv", "text/csv")
-
-    # --------------------------------------------------------------- trade-off
-    with tab_trade:
-        res = get_results(str(results_dir), results_fingerprint(results_dir))
-        if res is None:
-            st.warning("Run `make grid` first.")
+            aspect = 1.0
         else:
-            from spt.runner import aggregate
-
-            agg = aggregate(res)
-            model = st.selectbox("Model", sorted(agg.model.unique()), key="trade_model")
-            st.pyplot(tradeoff_figure(agg, model), width='stretch')
-            st.caption(
-                "Both series are accuracies on the same 0–1 scale, so they share "
-                "one y-axis. A second axis would let the two curves slide "
-                "arbitrarily against each other and manufacture (or hide) the "
-                "crossover, which is the whole finding."
-            )
-
-    # --------------------------------------------------------------- confusion
-    with tab_conf:
-        conf_dir = cfg.paths.resolve("results_dir") / "confusion"
-        files = sorted(conf_dir.glob("*.npy")) if conf_dir.exists() else []
-        if not files:
-            st.warning(f"No confusion matrices in `{conf_dir}`. Run `make grid`.")
-        else:
-            choice = st.selectbox("Run", [f.stem for f in files])
-            cm = np.load(conf_dir / f"{choice}.npy")
-            norm = cm / np.maximum(cm.sum(axis=1, keepdims=True), 1)
-
-            fig, ax = plt.subplots(figsize=(7.6, 6.6), facecolor=SURFACE)
-            im = ax.imshow(norm, cmap="Blues", vmin=0, vmax=1, interpolation="nearest")
-            ax.set_xlabel("Predicted", color=INK_2)
-            ax.set_ylabel("True", color=INK_2)
-            ax.set_title(choice.replace("__", "  ·  "), color=INK, fontsize=11,
-                         loc="left")
-            ax.tick_params(colors=INK_2, labelsize=7, length=0)
-            fig.colorbar(im, ax=ax, fraction=0.045, label="row-normalized")
-            st.pyplot(fig, width='stretch')
+            fig = figure_over_video(frame_rgb, coords[frame], mask[frame], keep, show_bones)
+            st.pyplot(fig, width="stretch")
             plt.close(fig)
+            aspect = frame_rgb.shape[0] / frame_rgb.shape[1]
+        st.markdown(
+            '<div class="quiet">Use this to check the tracker is following the '
+            "hands properly. The model never sees this picture.</div>",
+            unsafe_allow_html=True,
+        )
 
-            acc = float(np.trace(cm) / max(1, cm.sum()))
-            c1, c2 = st.columns(2)
-            c1.metric("Accuracy", f"{acc:.3f}")
-            c2.metric("Classes", cm.shape[0])
+    with right:
+        st.markdown("**What the model actually receives**")
+        bounds = clip_bounds(coords, mask, keep)
+        fig = figure_points_only(coords[frame], mask[frame], keep, show_bones,
+                                 bounds, aspect if frame_rgb is not None else 1.0)
+        st.pyplot(fig, width="stretch")
+        plt.close(fig)
+        visible = int(mask[frame][np.array(sorted(keep), dtype=int)].sum())
+        st.markdown(
+            f'<div class="quiet">{visible} of {subset.n_points} points visible in '
+            f"this frame. {subset.comment}</div>",
+            unsafe_allow_html=True,
+        )
+
+    if st.button("Play this clip as an animation"):
+        with st.spinner("Rendering…"):
+            st.image(render_gif(coords, mask, keep, show_bones,
+                                clip_bounds(coords, mask, keep),
+                                meta.get("fps", 60)))
+
+
+def tab_results(results_dir):
+    st.markdown(explain.TAB_HELP["results"])
+    res = get_results(str(results_dir), results_fingerprint(results_dir))
+    if res is None:
+        st.info(f"No results in `{results_dir}` yet. Run `make grid`.")
+        return
+
+    from spt.runner import aggregate
+
+    c1, c2 = st.columns(2)
+    tasks = c1.multiselect(
+        "Show", sorted(res.task.unique()), default=sorted(res.task.unique()),
+        format_func=lambda t: "Naming the sign" if t == "sign_recognition"
+        else "Identifying the person")
+    models = c2.multiselect("Model", sorted(res.model.unique()),
+                            default=sorted(res.model.unique()))
+    f = res[res.task.isin(tasks) & res.model.isin(models)]
+    if f.empty:
+        st.info("Nothing selected.")
+        return
+
+    agg = aggregate(f).rename(columns={
+        "subset": "Keypoint set", "n_points": "Points",
+        "n_face_points": "Face points", "split_kind": "Tested on",
+        "model": "Model", "accuracy_mean": "Accuracy",
+        "accuracy_std": "± std", "macro_f1_mean": "Macro-F1",
+        "top3_mean": "Top-3", "eer_mean": "EER", "chance": "Chance",
+        "accuracy_count": "Runs"})
+    cols = ["Keypoint set", "Points", "Face points", "Tested on", "Model",
+            "Accuracy", "± std", "Macro-F1", "Top-3", "EER", "Chance", "Runs"]
+    st.dataframe(agg[cols].round(4), hide_index=True, width="stretch", height=430)
+    st.download_button("Download these results as CSV",
+                       f.to_csv(index=False), "results.csv", "text/csv")
+
+
+def tab_tradeoff(results_dir):
+    st.markdown(explain.TAB_HELP["tradeoff"])
+    res = get_results(str(results_dir), results_fingerprint(results_dir))
+    if res is None:
+        st.info("Run `make grid` first.")
+        return
+    from spt.runner import aggregate
+
+    agg = aggregate(res)
+    model = st.selectbox("Model", sorted(agg.model.unique()), key="trade_model")
+    st.pyplot(tradeoff_figure(agg, model), width="stretch")
+    st.markdown(
+        '<div class="quiet">Both lines are percentages of the same kind, so they '
+        "share one vertical axis. Putting them on two separate axes would let the "
+        "lines be slid against each other until they appear to cross wherever you "
+        "like — and where they cross is the entire point.</div>",
+        unsafe_allow_html=True,
+    )
+
+
+def tab_confusion(results_dir):
+    st.markdown(explain.TAB_HELP["confusion"])
+    conf_dir = Path(results_dir) / "confusion"
+    files = sorted(conf_dir.glob("*.npy")) if conf_dir.exists() else []
+    if not files:
+        st.info(f"No confusion matrices in `{conf_dir}` yet. Run `make grid`.")
+        return
+
+    choice = st.selectbox("Which experiment", [f.stem for f in files],
+                          format_func=lambda s: s.replace("__", "  ·  "))
+    cm = np.load(conf_dir / f"{choice}.npy")
+    norm = cm / np.maximum(cm.sum(axis=1, keepdims=True), 1)
+
+    fig, ax = plt.subplots(figsize=(7.4, 6.2), facecolor=CANVAS)
+    im = ax.imshow(norm, cmap="Blues", vmin=0, vmax=1, interpolation="nearest")
+    ax.set_xlabel("What the model guessed", color=INK_SOFT)
+    ax.set_ylabel("The true sign", color=INK_SOFT)
+    ax.tick_params(colors=INK_SOFT, labelsize=7, length=0)
+    for s in ax.spines.values():
+        s.set_color(RULE)
+    fig.colorbar(im, ax=ax, fraction=.045, label="share of that sign's clips")
+    st.pyplot(fig, width="stretch")
+    plt.close(fig)
+
+    c1, c2 = st.columns(2)
+    c1.metric("Correct overall", f"{np.trace(cm) / max(1, cm.sum()):.1%}")
+    c2.metric("Different signs", cm.shape[0])
 
 
 def tradeoff_figure(agg: pd.DataFrame, model: str):
     d = agg[agg.model == model]
-    fig, ax = plt.subplots(figsize=(10, 5.6), facecolor=SURFACE)
-    ax.set_facecolor(SURFACE)
+    fig, ax = plt.subplots(figsize=(10, 5.4), facecolor=CANVAS)
+    ax.set_facecolor(CANVAS)
 
     for kind, color, marker, label in [
-        ("leave_signers_out", BLUE, "o", "Sign accuracy (unseen signers)"),
-        ("held_out_repetitions", AQUA, "s", "Sign accuracy (unseen reps)"),
+        ("leave_signers_out", SIGNAL, "o", "Names the sign (people never seen before)"),
+        ("held_out_repetitions", SUPPORT, "s", "Names the sign (same people, new attempt)"),
     ]:
         sel = d[(d.task == "sign_recognition") & (d.split_kind == kind)]
         if sel.empty:
             continue
         g = sel.groupby("n_points").accuracy_mean.mean().reset_index().sort_values("n_points")
-        ax.plot(g.n_points, g.accuracy_mean, color=color, marker=marker,
-                linewidth=2, markersize=7, label=label,
-                markeredgecolor=SURFACE, markeredgewidth=1.5)
+        ax.plot(g.n_points, g.accuracy_mean, color=color, marker=marker, linewidth=2,
+                markersize=7, label=label, markeredgecolor=CANVAS, markeredgewidth=1.5)
 
     ident = d[d.task == "signer_id"]
     if not ident.empty:
         g = ident.groupby("n_points").accuracy_mean.mean().reset_index().sort_values("n_points")
-        ax.plot(g.n_points, g.accuracy_mean, color=ORANGE, marker="D",
-                linewidth=2, markersize=7, label="Signer-ID accuracy (unseen signs)",
-                markeredgecolor=SURFACE, markeredgewidth=1.5)
-        ax.axhline(float(ident.chance.iloc[0]), color=INK_MUTED, linewidth=1,
-                   linestyle=(0, (4, 3)))
+        ax.plot(g.n_points, g.accuracy_mean, color=RISK, marker="D", linewidth=2,
+                markersize=7, label="Identifies the person (we want this low)",
+                markeredgecolor=CANVAS, markeredgewidth=1.5)
+        c = float(ident.chance.iloc[0])
+        ax.axhline(c, color=INK_SOFT, linewidth=1, linestyle=(0, (4, 3)))
+        ax.text(ax.get_xlim()[1], c, "  random guess", color=INK_SOFT,
+                fontsize=8, va="center")
 
     pts = sorted(d.n_points.unique())
     names = {int(p): d[d.n_points == p].subset.iloc[0] for p in pts}
     ax.set_xscale("log")
     ax.set_xticks(pts)
     ax.set_xticklabels([f"{p}  {names[p]}" for p in pts], fontsize=7.5,
-                       rotation=40, ha="right", rotation_mode="anchor", color=INK_2)
+                       rotation=40, ha="right", rotation_mode="anchor", color=INK_SOFT)
     ax.minorticks_off()
-    ax.set_ylim(-0.03, 1.03)
-    ax.grid(True, color=GRID, linewidth=0.8)
+    ax.set_ylim(-.03, 1.03)
+    # Formatter, not set_yticklabels: the latter pins labels to whatever ticks
+    # happen to exist at call time, so a later autoscale silently mislabels them.
+    ax.yaxis.set_major_formatter(
+        matplotlib.ticker.FuncFormatter(lambda v, _: f"{v * 100:.0f}%"))
+    ax.grid(True, color=RULE, linewidth=.8)
     ax.set_axisbelow(True)
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
     for s in ("left", "bottom"):
-        ax.spines[s].set_color(GRID)
-    ax.tick_params(colors=INK_2, labelsize=9, length=0)
-    ax.set_xlabel("Number of keypoints (log)", color=INK_2)
-    ax.set_ylabel("Accuracy", color=INK_2)
-    leg = ax.legend(loc="lower left", bbox_to_anchor=(0, 1.005), ncol=3,
+        ax.spines[s].set_color(RULE)
+    ax.tick_params(colors=INK_SOFT, labelsize=9, length=0)
+    ax.set_xlabel("Number of keypoints the model was given  (fewer ← → more)",
+                  color=INK_SOFT)
+    ax.set_ylabel("How often it was right", color=INK_SOFT)
+    leg = ax.legend(loc="lower left", bbox_to_anchor=(0, 1.01), ncol=2,
                     frameon=False, fontsize=9)
     for t in leg.get_texts():
-        t.set_color(INK_2)
+        t.set_color(INK_SOFT)
     fig.tight_layout()
     return fig
 
 
 def render_gif(coords, mask, keep, show_bones, bounds, fps) -> bytes:
-    """Render the clip to an animated GIF for in-browser playback."""
     from PIL import Image
 
-    frames = []
-    step = max(1, coords.shape[0] // 60)  # cap at ~60 frames
+    frames, step = [], max(1, coords.shape[0] // 60)
     for t in range(0, coords.shape[0], step):
-        fig, ax = plt.subplots(figsize=(4.2, 4.2), facecolor=SURFACE, dpi=90)
-        draw_frame(ax, coords[t], mask[t], keep, show_bones, bounds)
+        fig = figure_points_only(coords[t], mask[t], keep, show_bones, bounds, 1.0)
         buf = io.BytesIO()
-        fig.savefig(buf, format="png", facecolor=SURFACE, bbox_inches="tight")
+        fig.savefig(buf, format="png", facecolor=CANVAS, bbox_inches="tight", dpi=78)
         plt.close(fig)
         buf.seek(0)
         frames.append(Image.open(buf).convert("P", palette=Image.ADAPTIVE))
-
     out = io.BytesIO()
-    duration = max(20, int(1000 * step / max(fps, 1)))
     frames[0].save(out, format="GIF", save_all=True, append_images=frames[1:],
-                   duration=duration, loop=0)
+                   duration=max(20, int(1000 * step / max(fps, 1))), loop=0)
     return out.getvalue()
+
+
+# --------------------------------------------------------------------------
+def main() -> None:
+    st.markdown(CSS, unsafe_allow_html=True)
+
+    cfg_files = sorted(p.name for p in (REPO_ROOT / "configs").glob("*.yaml")
+                       if p.name not in {"subsets.yaml", "face_regions.yaml"})
+    default_idx = cfg_files.index("default.yaml") if "default.yaml" in cfg_files else 0
+    cfg_name = st.sidebar.selectbox("Experiment config", cfg_files, index=default_idx)
+    st.sidebar.markdown(
+        '<div class="quiet">Everything on this page is read from files on this '
+        "computer. Nothing is uploaded.</div>", unsafe_allow_html=True)
+    cfg = get_config(f"configs/{cfg_name}")
+
+    kp_dir = cfg.paths.resolve("keypoints_dir")
+    meta_csv = cfg.paths.resolve("metadata_csv")
+    results_dir = cfg.paths.resolve("results_dir")
+    subsets = get_subsets()
+
+    res = get_results(str(results_dir), results_fingerprint(results_dir))
+    head = None
+    n_runs = 0
+    if res is not None and len(res):
+        from spt.runner import aggregate
+
+        n_runs = len(res)
+        primary = "bigru" if "bigru" in set(res.model) else sorted(res.model)[0]
+        head = explain.compute_headline(aggregate(res), model=primary)
+
+    render_header(head, subsets, n_runs)
+    render_number_guide()
+
+    t1, t2, t3, t4 = st.tabs(
+        ["Watch a signer", "The trade-off", "All results", "Which signs get confused"])
+    with t1:
+        tab_watch(cfg, subsets, kp_dir, meta_csv)
+    with t2:
+        tab_tradeoff(results_dir)
+    with t3:
+        tab_results(results_dir)
+    with t4:
+        tab_confusion(results_dir)
 
 
 if __name__ == "__main__":
