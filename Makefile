@@ -4,7 +4,7 @@ CONFIG  ?= configs/default.yaml
 PORT    ?= 8501
 
 .DEFAULT_GOAL := help
-.PHONY: help setup setup-locked face-regions download metadata extract grid baseline grid-all plot results \
+.PHONY: help setup setup-locked face-regions download metadata extract grid baseline grid-all plot results status \
         dashboard test smoke all clean-cache
 
 help:  ## Show available targets
@@ -48,6 +48,9 @@ plot:  ## Build the trade-off figures from results.csv
 
 results:  ## Write RESULTS.md from results.csv
 	$(PY) scripts/make_results_md.py --config $(CONFIG)
+
+status:  ## Show extraction / grid progress (safe while a run is in flight)
+	$(PY) scripts/status.py --config $(CONFIG)
 
 dashboard:  ## Launch the local Streamlit dashboard in your browser
 	$(STREAMLIT) run app/dashboard.py --server.port $(PORT)
