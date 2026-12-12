@@ -21,7 +21,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from spt.config import load_config  # noqa: E402
-from spt.runner import aggregate  # noqa: E402
+from spt.runner import aggregate, load_all_results  # noqa: E402
 
 
 def fmt(v, nd=3) -> str:
@@ -178,11 +178,10 @@ def main() -> int:
 
     cfg = load_config(args.config)
     results_dir = cfg.paths.resolve("results_dir")
-    results_csv = results_dir / "results.csv"
-    if not results_csv.exists():
-        sys.exit(f"{results_csv} not found -- run scripts/run_grid.py first")
-
-    results = pd.read_csv(results_csv)
+    try:
+        results = load_all_results(results_dir)
+    except FileNotFoundError as exc:
+        sys.exit(str(exc))
     agg = aggregate(results)
 
     info = {}

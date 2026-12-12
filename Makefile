@@ -4,7 +4,7 @@ CONFIG  ?= configs/default.yaml
 PORT    ?= 8501
 
 .DEFAULT_GOAL := help
-.PHONY: help setup face-regions download metadata extract grid plot results \
+.PHONY: help setup face-regions download metadata extract grid baseline grid-all plot results \
         dashboard test smoke all clean-cache
 
 help:  ## Show available targets
@@ -28,8 +28,15 @@ metadata:  ## Build the metadata CSV (path, sign_id, signer_id, repetition)
 extract:  ## Run MediaPipe Holistic over every video (resumable, parallel)
 	$(PY) scripts/extract_keypoints.py --config $(CONFIG)
 
-grid:  ## Run the full subset x split x model x seed grid
+grid:  ## Run the main grid (BiGRU: every subset x split x 3 seeds)
 	$(PY) scripts/run_grid.py --config $(CONFIG)
+
+baseline:  ## Run the dos Santos ResNet-18 reference baseline (reduced grid)
+	$(PY) scripts/run_grid.py --config configs/baseline_resnet.yaml
+
+grid-all:  ## Main grid + reference baseline (long; writes results incrementally)
+	$(MAKE) grid CONFIG=configs/default.yaml
+	$(MAKE) baseline
 
 plot:  ## Build the trade-off figures from results.csv
 	$(PY) scripts/make_plot.py --config $(CONFIG)
@@ -53,6 +60,7 @@ all:  ## metadata -> extract -> grid -> plot -> RESULTS.md
 	$(MAKE) metadata CONFIG=$(CONFIG)
 	$(MAKE) extract  CONFIG=$(CONFIG)
 	$(MAKE) grid     CONFIG=$(CONFIG)
+	$(MAKE) baseline
 	$(MAKE) plot     CONFIG=$(CONFIG)
 	$(MAKE) results  CONFIG=$(CONFIG)
 

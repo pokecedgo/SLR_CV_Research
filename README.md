@@ -22,15 +22,36 @@ cd sign-privacy-tradeoff
 make setup        # venv on Python 3.11 + deps + face-region generation
 make download     # fetch LSA64 (reads the licence notes first — see below)
 make metadata     # path, sign_id, signer_id, repetition  ->  data/metadata.csv
-make extract      # MediaPipe Holistic over 3200 videos (~50 min, resumable)
-make grid         # the subset x split x model x seed experiment grid
+make extract      # MediaPipe Holistic over 3200 videos (~60 min, resumable)
+make grid         # main grid: BiGRU, every subset x split x 3 seeds (~4.5 h)
+make baseline     # dos Santos ResNet-18 reference baseline (~7 h)
 make plot         # the trade-off figures
 make results      # RESULTS.md
 make dashboard    # opens the browser dashboard
 ```
 
-Or `make all` for metadata → extract → grid → plot → results.
-Run `make` with no target to list everything.
+Or `make all` for the whole chain. Run `make` with no target to list everything.
+
+### How the compute budget is split, and why
+
+Measured on an M-series Mac (MPS, 3200 clips, batch 128): **BiGRU ≈ 70 s/run**,
+**Skeleton-DML + ResNet-18 ≈ 14 min/run**. Running the full grid for both models
+would be roughly **100 hours**, so the budget is split:
+
+| | Subsets | Splits | Seeds | Runs | Time |
+|---|---:|---:|---:|---:|---:|
+| `configs/default.yaml` (BiGRU) | 15 | 5 | 3 | 225 | ~4.5 h |
+| `configs/baseline_resnet.yaml` (ResNet-18) | 15 | 2 | 1 | 30 | ~7 h |
+
+The fast model carries the statistics (3 seeds, 3 signer folds); the published
+baseline covers **every subset** so the *shape* of the trade-off can be checked
+against it, but on one fold and one seed. **Its rows therefore have no error
+bars — absent, not small.** Both configs write into `results/`
+(`results.csv` and `results_resnet.csv`); plotting and `RESULTS.md`
+concatenate every `results*.csv` they find.
+
+Both grids write `results*_partial.csv` after every run, so a long run that is
+interrupted is never lost.
 
 ### Requirements
 

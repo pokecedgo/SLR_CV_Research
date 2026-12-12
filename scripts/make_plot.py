@@ -33,7 +33,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from spt.config import load_config  # noqa: E402
-from spt.runner import aggregate  # noqa: E402
+from spt.runner import aggregate, load_all_results  # noqa: E402
 
 # Validated categorical slots 1-3 (see dataviz reference palette; all-pairs
 # validated for light mode: worst CVD dE 9.2, worst normal-vision dE 24.0).
@@ -249,11 +249,11 @@ def main() -> int:
 
     cfg = load_config(args.config)
     results_dir = cfg.paths.resolve("results_dir")
-    results_csv = results_dir / "results.csv"
-    if not results_csv.exists():
-        sys.exit(f"{results_csv} not found -- run scripts/run_grid.py first")
-
-    results = pd.read_csv(results_csv)
+    try:
+        results = load_all_results(results_dir)
+    except FileNotFoundError as exc:
+        sys.exit(str(exc))
+    print(f"[plot] {len(results)} runs from {results_dir}")
     agg = aggregate(results)
     fig_dir = results_dir / "figures"
     fig_dir.mkdir(parents=True, exist_ok=True)

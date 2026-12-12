@@ -1,0 +1,80 @@
+# dos Santos reference baseline: Skeleton-DML encoding + ResNet-18.
+#
+#     make grid CONFIG=configs/baseline_resnet.yaml
+#
+# WHY THIS IS A REDUCED GRID
+# Measured on this machine (M-series, MPS, 3200 clips): ~20 min per run, against
+# ~2.5 min for the BiGRU. The full grid (15 subsets x 5 splits x 3 seeds = 225
+# runs) would take ~75 hours for this model alone. So the baseline runs every
+# subset -- the curve shape across subsets is the point -- but on one
+# leave-signers-out fold and one seed, plus the signer-ID split.
+#
+# Consequence to keep in mind when reading RESULTS.md: this model's rows have no
+# seed variance and a single signer fold, so their error bars are absent, not
+# small. The BiGRU grid is the one with 3 seeds. Its purpose here is to check
+# that the *shape* of the trade-off reproduces under the published baseline, not
+# to give a tighter estimate.
+#
+# Writes results_resnet.csv into the same results/ directory; make_plot and
+# make_results_md concatenate every results*.csv they find there.
+
+tag: "lsa64-baseline-resnet"
+
+seeds: [0]
+subsets: all
+
+paths:
+  data_root: data/raw/lsa64
+  metadata_csv: data/metadata.csv
+  keypoints_dir: data/keypoints
+  results_dir: results
+  checkpoints_dir: checkpoints
+  results_name: results_resnet.csv
+
+dataset:
+  name: lsa64
+  field_order: auto
+  sign_labels_csv: configs/lsa64_sign_labels.csv
+
+pose:
+  estimator: mediapipe_holistic
+  min_detection_confidence: 0.4
+  min_tracking_confidence: 0.4
+  model_complexity: 1
+
+extraction:
+  workers: 6
+  dtype: float32
+  trim_idle: true
+  overwrite: false
+
+features:
+  n_frames: 32
+  normalize: true
+  impute: true
+  use_velocity: true
+
+splits:
+  - kind: leave_signers_out
+    n_folds: 3
+    n_val_signers: 1
+    first_fold_only: true     # one fold only -- see the note above
+  - kind: signer_id_held_out_signs
+    n_test_signs: 13
+    n_val_signs: 6
+
+models:
+  - name: skeleton_dml_resnet18
+    pretrained: true
+
+training:
+  epochs: 30
+  batch_size: 128
+  lr: 0.002
+  weight_decay: 0.0001
+  warmup_epochs: 2
+  grad_clip: 1.0
+  early_stop_patience: 0
+  num_workers: 0
+  device: auto
+  amp: false

@@ -1,6 +1,13 @@
-# Full LSA64 grid. One command runs everything in here:
+# Full LSA64 grid for the fast sequence model. This produces the main figure.
 #     make grid
 # Subsets are defined in configs/subsets.yaml; face indices in face_regions.yaml.
+#
+# The expensive dos Santos ResNet-18 baseline runs from configs/baseline_resnet.yaml
+# on a reduced grid; both write into results/ and the plotting step merges them.
+# Measured on this machine (M-series, MPS, 3200 clips): BiGRU ~2.5 min/run,
+# Skeleton-DML+ResNet-18 ~20 min/run. Running the full grid for both would be
+# ~100 h, so the budget is spent where the curve is: every subset, every split,
+# 3 seeds for the fast model, and a representative slice for the baseline.
 
 tag: "lsa64-full"
 
@@ -57,8 +64,11 @@ features:
 # Swappable split protocols. Each entry becomes its own column block in
 # results.csv.
 splits:
+  # 3 folds over 10 signers holds out 4/3/3 signers per fold, so every signer is
+  # tested on exactly once. 5 folds would be 1.7x the compute for a tighter
+  # error bar on a quantity already averaged over 3 seeds.
   - kind: leave_signers_out       # sign recognition, unseen signers
-    n_folds: 5
+    n_folds: 3
     n_val_signers: 1
   - kind: held_out_repetitions    # sign recognition, signer-dependent
     train_reps: [1, 2, 3]
@@ -69,19 +79,20 @@ splits:
     n_val_signs: 6
 
 models:
-  - name: bigru                   # fast sequence model for iteration
+  - name: bigru                   # fast sequence model; the main trade-off curve
     hidden: 160
     layers: 2
     dropout: 0.3
-  - name: skeleton_dml_resnet18   # dos Santos reference baseline
-    pretrained: true
 
 # One identical budget for every subset, so differences across subsets are
 # attributable to the keypoints and not to training effort.
 training:
   epochs: 30
-  batch_size: 32
-  lr: 0.001
+  # 128, not 32. On MPS these models are kernel-launch-latency bound, not
+  # compute bound: measured 91s/run at batch 32 vs 24s at batch 128 for
+  # identical work. lr is scaled with the batch to keep the step size sane.
+  batch_size: 128
+  lr: 0.002
   weight_decay: 0.0001
   warmup_epochs: 2
   grad_clip: 1.0

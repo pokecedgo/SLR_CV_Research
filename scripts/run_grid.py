@@ -47,20 +47,18 @@ def main() -> int:
     results_dir = cfg.paths.resolve("results_dir")
     results_dir.mkdir(parents=True, exist_ok=True)
 
+    stem = Path(cfg.paths.results_name).stem      # e.g. "results" or "results_resnet"
+    partial = results_dir / f"{stem}_partial.csv"
+
     t0 = time.time()
-    results = run_grid(
-        cfg,
-        verbose=not args.quiet,
-        progress_path=results_dir / "results_partial.csv",
-    )
+    results = run_grid(cfg, verbose=not args.quiet, progress_path=partial)
     elapsed = time.time() - t0
 
-    results_path = results_dir / "results.csv"
+    results_path = results_dir / cfg.paths.results_name
     results.to_csv(results_path, index=False)
-    aggregate(results).to_csv(results_dir / "aggregated.csv", index=False)
-    tradeoff_table(results).to_csv(results_dir / "tradeoff.csv", index=False)
+    aggregate(results).to_csv(results_dir / f"aggregated_{stem}.csv", index=False)
+    tradeoff_table(results).to_csv(results_dir / f"tradeoff_{stem}.csv", index=False)
 
-    partial = results_dir / "results_partial.csv"
     if partial.exists():
         partial.unlink()
 
@@ -86,8 +84,8 @@ def main() -> int:
 
     print(f"\n[ok] {len(results)} runs in {elapsed / 60:.1f} min")
     print(f"     {results_path}")
-    print(f"     {results_dir / 'aggregated.csv'}")
-    print(f"     {results_dir / 'tradeoff.csv'}")
+    print(f"     {results_dir / f'aggregated_{stem}.csv'}")
+    print(f"     {results_dir / f'tradeoff_{stem}.csv'}")
     print("\nNext: python scripts/make_plot.py --config " + args.config)
     return 0
 

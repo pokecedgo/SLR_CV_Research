@@ -65,6 +65,11 @@ class Paths:
     keypoints_dir: str = "data/keypoints"
     results_dir: str = "results"
     checkpoints_dir: str = "checkpoints"
+    #: Filename within results_dir. Separate configs (e.g. the fast model's full
+    #: grid and the ResNet baseline's reduced grid) write different files into
+    #: the same directory; plotting and RESULTS.md concatenate every
+    #: `results*.csv` found there, so the two grids merge into one figure.
+    results_name: str = "results.csv"
 
     def resolve(self, name: str) -> Path:
         p = Path(getattr(self, name))

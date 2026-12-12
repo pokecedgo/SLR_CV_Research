@@ -180,6 +180,36 @@ def run_grid(cfg, *, verbose: bool = True, progress_path: Path | None = None) ->
     return out
 
 
+def load_all_results(results_dir: Path) -> pd.DataFrame:
+    """Concatenate every completed grid in a results directory.
+
+    Separate configs write `results.csv`, `results_resnet.csv`, ... into the
+    same folder so a full grid for the fast model and a reduced grid for the
+    expensive baseline merge into one figure. `*_partial.csv` files are
+    in-progress snapshots and are skipped unless nothing else is present.
+    """
+    results_dir = Path(results_dir)
+    final = sorted(p for p in results_dir.glob("results*.csv")
+                   if not p.stem.endswith("_partial"))
+    if not final:
+        final = sorted(results_dir.glob("results*_partial.csv"))
+    if not final:
+        raise FileNotFoundError(
+            f"no results*.csv in {results_dir} -- run scripts/run_grid.py first"
+        )
+    frames = []
+    for p in final:
+        df = pd.read_csv(p)
+        if len(df):
+            frames.append(df)
+    if not frames:
+        raise FileNotFoundError(f"results files in {results_dir} are all empty")
+    out = pd.concat(frames, ignore_index=True)
+    # A model+subset+split+seed should appear once; keep the last written.
+    key = ["subset", "split_name", "model", "seed", "tag"]
+    return out.drop_duplicates(subset=key, keep="last").reset_index(drop=True)
+
+
 def aggregate(results: pd.DataFrame) -> pd.DataFrame:
     """Mean and std across seeds for each (subset, split, model)."""
     group_cols = ["tag", "subset", "n_points", "n_face_points", "split_kind",
