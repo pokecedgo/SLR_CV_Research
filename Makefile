@@ -5,7 +5,7 @@ PORT    ?= 8501
 
 .DEFAULT_GOAL := help
 .PHONY: help setup setup-locked face-regions download metadata extract grid baseline signer-folds attack analysis ablations overfit grid-all plot results status \
-        dashboard test lint smoke all clean-cache
+        dashboard test lint smoke all docs clean-cache
 
 help:  ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -92,6 +92,9 @@ all:  ## metadata -> extract -> grid -> plot -> RESULTS.md
 	$(MAKE) baseline
 	$(MAKE) plot     CONFIG=$(CONFIG)
 	$(MAKE) results  CONFIG=$(CONFIG)
+
+docs:  ## List the written documentation
+	@ls -1 docs/*.md README.md RESULTS.md 2>/dev/null
 
 clean-cache:  ## Delete the preprocessed clip cache (keeps raw keypoints)
 	rm -f data/clip_cache_*.npz
