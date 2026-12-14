@@ -151,7 +151,9 @@ NUMBERS_GUIDE = [
         "Keypoints",
         "How many tracked dots the model was allowed to use, out of the 543 that "
         "the tracker produces for each frame.",
-        "Fewer dots means less information — about the sign and about the person.",
+        "There is no better direction here, and that is the whole point: fewer "
+        "dots hide the person but may also hide the sign. Finding where those "
+        "two stop trading off is what this project measures.",
     ),
 ]
 
