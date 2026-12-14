@@ -25,3 +25,11 @@ filterwarnings = [
     # norm_first=True legitimately disables the nested-tensor fast path.
     "ignore:enable_nested_tensor is True:UserWarning",
 ]
+
+[tool.ruff]
+line-length = 88
+src = ["src", "scripts", "app", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E402"]  # scripts set sys.path before importing spt
