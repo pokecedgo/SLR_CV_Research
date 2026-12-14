@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: If you use this code, please cite both it and the LSA64 dataset.
+title: "Keypoint subsets for sign recognition without signer identification"
+abstract: >-
+  Measures the trade-off between sign-language recognition accuracy and signer
+  identifiability as a function of which MediaPipe Holistic keypoints are kept.
+authors:
+  - family-names: Petilos
+    given-names: Cedric
+type: software
+license: MIT
+repository-code: https://github.com/pokecedgo/SLR_CV_Research
+references:
+  - type: article
+    title: "LSA64: A Dataset of Argentinian Sign Language"
+    year: 2016
+    authors:
+      - family-names: Ronchetti
+        given-names: Franco
+      - family-names: Quiroga
+        given-names: Facundo
+      - family-names: Estrebou
+        given-names: Cesar
+      - family-names: Lanzarini
+        given-names: Laura
+      - family-names: Rosete
+        given-names: Alejandro
