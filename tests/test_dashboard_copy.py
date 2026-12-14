@@ -15,10 +15,24 @@ def test_every_tab_has_an_explainer():
         assert explain.TAB_HELP.get(key, "").strip(), key
 
 
+# Keypoint count is deliberately absent: it is the independent variable and has
+# no good direction, which the copy must say rather than imply.
+DIRECTIONAL_METRICS = {"Sign accuracy", "Signer-ID accuracy", "Equal error rate (EER)"}
+
+
 def test_numbers_guide_says_which_direction_is_good():
     """A reader must never have to guess whether higher is better."""
+    seen = set()
     for name, _what, how in explain.NUMBERS_GUIDE:
-        assert "better" in how.lower(), f"{name} does not say which way is good"
+        seen.add(name)
+        if name in DIRECTIONAL_METRICS:
+            assert "better" in how.lower(), f"{name} does not say which way is good"
+    assert DIRECTIONAL_METRICS <= seen, f"missing metrics: {DIRECTIONAL_METRICS - seen}"
+
+
+def test_keypoint_count_is_not_framed_as_good_or_bad():
+    entry = next(e for e in explain.NUMBERS_GUIDE if e[0] == "Keypoints")
+    assert "no better direction" in entry[2].lower()
 
 
 def test_attacker_copy_states_the_lower_bound_framing():
