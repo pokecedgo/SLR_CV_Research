@@ -25,6 +25,9 @@ make metadata     # path, sign_id, signer_id, repetition  ->  data/metadata.csv
 make extract      # MediaPipe Holistic over 3200 videos (~60 min, resumable)
 make grid         # main grid: BiGRU, every subset x split x 3 seeds (~4.5 h)
 make baseline     # dos Santos ResNet-18 reference baseline (~7 h)
+make attack       # attacker-strength study: what the BEST adversary extracts
+make ablations    # normalization / velocity vs a matched control
+make analysis     # worst-case attacker, CIs, paired significance tests
 make plot         # the trade-off figures
 make results      # RESULTS.md
 make dashboard    # opens the browser dashboard
@@ -170,9 +173,47 @@ the same size for all subsets; only the input projection scales with input width
 Sign accuracy and macro-F1; signer-ID accuracy against the 10% chance level,
 top-3 accuracy, and **equal error rate** for signer *verification*. EER is
 computed on penultimate embeddings rather than logits, because verification is
-supposed to generalise beyond the closed set of enrolled identities.
+supposed to generalise beyond the closed set of enrolled identities. Pair
+scores are persisted so DET curves can be drawn — an EER is one point on a
+curve, and two systems with the same EER can behave very differently at the
+low-false-accept end.
 
-3 seeds per configuration; results report mean ± std.
+3 seeds per configuration; results report mean ± std, plus bootstrap intervals
+and paired permutation tests (`make analysis`).
+
+### A privacy number is a statement about one attacker
+
+`make attack` exists because this bit the study. The BiGRU recovered signer
+identity at 0.21 from hands-only subsets; the ResNet-18 baseline, on **identical
+keypoints**, reached 0.99 on `all_543` and 0.91 on a face+hands subset with no
+body pose at all. The weak model was measuring its own capacity, not the
+information in the data.
+
+So the reportable figure per subset is the **maximum** identity recovered by any
+adversary tried — never the mean, which would average a 0.21 attacker with a
+0.91 attacker and report 0.57. Every privacy number here means *at least this
+much leaks*, never *only this much leaks*.
+
+### Statistical power, and a bug this repo had
+
+The signer-ID split was originally a single sign partition. With 3 seeds that
+gives **3 paired runs**, and a two-sided sign-flip permutation test over 3 pairs
+has a p-value floor of **≈0.25** — it cannot return a significant result for any
+effect size. Every privacy comparison came back "not significant" even where the
+difference was +0.30 with a confidence interval nowhere near zero.
+
+The split now supports k-fold over signs (5 folds × 3 seeds = 15 pairs, floor
+6e-05), and `PairedResult` reports `min_possible_p` and flags runs as
+**UNDERPOWERED** rather than "not significant", so a floor can never again be
+read as a null result.
+
+### Confounds that are measured, not assumed
+
+Shoulder normalization removes position and apparent size; velocity channels add
+signing pace. All three are identity cues, so they sit inside every privacy
+number. `make ablations` runs each against a **matched control** — same subsets,
+folds, seeds and budget, one flag changed — so the effect of each is attributable
+rather than confounded with the main grid's protocol.
 
 ---
 
@@ -243,7 +284,7 @@ helps the training grid only; MediaPipe extraction is CPU-bound either way.
 ## Tests
 
 ```bash
-make test     # 181 tests
+make test     # 199 tests
 ```
 
 Covering: subset indices against the vendored published source; face regions

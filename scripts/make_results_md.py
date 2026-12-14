@@ -271,6 +271,54 @@ def main() -> int:
         for i, o in enumerate(observations(t, agg, model), 1):
             parts.append(f"{i}. {o}\n")
 
+    # ------------------------------------------- attacker strength (headline caveat)
+    try:
+        from spt.analysis import attacker_sensitivity, worst_case_attacker
+
+        wc = worst_case_attacker(results)
+        sens = attacker_sensitivity(results)
+    except Exception:
+        wc, sens = pd.DataFrame(), {}
+
+    parts.append("\n## How much the privacy result depends on the attacker\n\n")
+    if sens:
+        parts.append(
+            f"Every signer-ID figure above comes from one architecture. Training a "
+            f"different one on the **same keypoints** changes how much identity "
+            f"comes out by **{sens['mean_spread']:.3f} on average** and by as much "
+            f"as **{sens['max_spread']:.3f}** (`{sens['max_spread_subset']}`). "
+            f"Averaged over subsets, the weakest adversary tried recovers "
+            f"{sens['mean_weakest']:.3f} and the strongest "
+            f"**{sens['mean_worst_case']:.3f}**.\n\n"
+            "A privacy number is therefore a statement about a particular "
+            "adversary, not a property of the keypoints. Every figure in this "
+            "document should be read as *at least this much identity leaks* — "
+            "never *only this much leaks*. The per-subset worst case is in "
+            "`results/analysis/worst_case_attacker.csv`.\n\n"
+        )
+        head = ("| Subset | Pts | Weakest attacker | Strongest attacker | Gap |\n"
+                "|---|---:|---:|---:|---:|\n")
+        parts.append(head + "".join(
+            f"| `{r.subset}` | {int(r.n_points)} | {r.weakest_signer_acc:.3f} "
+            f"({r.weakest_attacker}) | **{r.worst_case_signer_acc:.3f}** "
+            f"({r.worst_case_attacker}) | {r.spread:+.3f} |\n"
+            for r in wc.itertuples()
+        ))
+    else:
+        parts.append(
+            "**Only one architecture has been run as an adversary so far**, so the "
+            "signer-ID numbers above are that model's limit rather than the data's. "
+            "They are a lower bound on what leaks. Run `make attack` and "
+            "`make baseline` before treating any of them as a privacy guarantee.\n"
+        )
+
+    for extra, label in (
+        ("analysis/ANALYSIS.md", "Confidence intervals and paired significance tests"),
+        ("ablations/ABLATIONS.md", "Preprocessing ablations"),
+    ):
+        if (results_dir / extra).exists() or (REPO_ROOT / "results" / extra).exists():
+            parts.append(f"\nSee also: [{label}](results/{extra}).\n")
+
     parts.append(
         "\n## Caveats\n\n"
         "- **10 signers is a small identification problem.** Chance is 10%, and the "

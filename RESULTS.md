@@ -45,6 +45,12 @@ Both series are accuracies on the same 0–1 scale and therefore share one y-axi
 6. **Best trade-off in this grid: `fingertips_10`** (10 points) — sign 0.944 vs signer 0.179 (gap +0.765, EER 0.488).
 7. **Protocol matters more than it looks.** Averaged over subsets, holding out *repetitions* gives 0.986 but holding out *signers* gives 0.906 — a 0.080 gap that is pure signer-dependence. Any result reported on the repetition split overstates how well the model generalises to a new person.
 
+## How much the privacy result depends on the attacker
+
+**Only one architecture has been run as an adversary so far**, so the signer-ID numbers above are that model's limit rather than the data's. They are a lower bound on what leaks. Run `make attack` and `make baseline` before treating any of them as a privacy guarantee.
+
+See also: [Confidence intervals and paired significance tests](results/analysis/ANALYSIS.md).
+
 ## Caveats
 
 - **10 signers is a small identification problem.** Chance is 10%, and the absolute signer-ID numbers would change on a corpus with more identities. The EER column is the more transferable privacy measure because it does not depend on a closed enrolled set.
