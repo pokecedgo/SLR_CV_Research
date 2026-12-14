@@ -71,7 +71,15 @@ assert len(HAND_LANDMARKS) == N_HAND
 
 
 def pose_index(name: str) -> int:
-    """Global index of a named pose landmark."""
+    """Global index of a named pose landmark.
+
+    Raises ValueError naming the available landmarks, rather than letting
+    list.index raise a bare "x is not in list".
+    """
+    if name not in POSE_LANDMARKS:
+        raise ValueError(
+            f"unknown pose landmark {name!r}; expected one of {POSE_LANDMARKS}"
+        )
     return POSE_START + POSE_LANDMARKS.index(name)
 
 
