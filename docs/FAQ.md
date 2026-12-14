@@ -1,0 +1,27 @@
+# FAQ
+
+**Why is the full 543-point set not the most accurate?**
+It feeds 3258 numbers per frame into roughly 1600 training clips, so the input
+layer alone has ~520k parameters. `make overfit` plots train vs test curves to
+check whether that is capacity rather than missing information. Do not claim
+"more keypoints hurt recognition" without that evidence.
+
+**Why hold out signs for the signer-ID task rather than clips?**
+Holding out clips lets a model identify someone by memorising a sign they
+happened to perform, which measures memorisation rather than identity. Holding
+out whole signs forces it to recognise the person from signing it never saw them
+produce.
+
+**Why is the EER reported as well as accuracy?**
+Identification accuracy depends on the number of enrolled identities, so it
+would change if LSA64 had 100 signers instead of 10. EER asks "are these two
+clips the same person?" and does not depend on a closed set, so it transfers.
+
+**Can I use a different pose estimator?**
+Yes. Implement `PoseEstimator.process_video` returning
+`(coords, mask, visibility)` and register it. Missing landmarks must be NaN with
+`mask=False`, never zero.
+
+**Why is mediapipe pinned so precisely?**
+Releases after ~0.10.21 removed `mp.solutions.holistic` entirely. There is no
+drop-in replacement that returns face, hands and body in one pass.
