@@ -17,6 +17,9 @@ from .splits import build_splits
 from .subsets import load_subsets
 from .train import pick_device, set_seed, train_and_evaluate
 
+#: Column order of results.csv. Fixed deliberately: the CSV is the archival
+#: record of a run, and reordering it would break every downstream reader and
+#: any analysis someone has already written against an earlier export.
 RESULT_COLUMNS = [
     "tag", "subset", "n_points", "n_face_points", "region_counts",
     "split_kind", "split_name", "holdout", "target", "task",
