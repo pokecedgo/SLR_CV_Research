@@ -56,3 +56,9 @@ results/smoke/
 
 # In-progress grid snapshots, rewritten after every run.
 results/*_partial.csv
+
+# Progress emails to the supervisor. Untracked by default because this repo is
+# PUBLIC -- correspondence with a named person should not be world-readable.
+# If you make the repo private and want the archive version-controlled, delete
+# these two lines.
+drafts/emails/
