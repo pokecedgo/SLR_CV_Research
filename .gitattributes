@@ -1,0 +1,9 @@
+# Keep line endings stable across machines.
+* text=auto eol=lf
+*.png binary
+*.pdf binary
+*.npz binary
+*.mp4 binary
+# Generated; collapse it in diffs and exclude from language stats.
+configs/face_regions.yaml linguist-generated=true
+notebooks/*.ipynb linguist-documentation=true
