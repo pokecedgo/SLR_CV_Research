@@ -189,6 +189,21 @@ spots off the diagonal are pairs of signs that look alike to the model.
 """,
 }
 
+ATTACKER_EXPLAINER = """
+A privacy number is never a fact about the keypoints on their own — it is a
+fact about **one particular model trying to identify people**. Train a better
+model and more identity comes out of exactly the same data.
+
+That is why this page reports the **worst case**: for each keypoint set, the
+most identity that *any* model tried was able to recover. An attacker gets to
+pick their own method, so the honest reading of every number here is
+**"at least this much leaks"** — never "only this much leaks".
+
+If the strongest and weakest attackers disagree a lot for a keypoint set, that
+set's privacy has not really been measured yet; it just has not been attacked
+hard enough.
+"""
+
 DEPLOY_BUTTON_EXPLAINER = """
 **That "Deploy" button is Streamlit's, not part of this project — don't use it.**
 

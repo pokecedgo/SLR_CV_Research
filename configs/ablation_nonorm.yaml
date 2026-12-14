@@ -1,0 +1,61 @@
+# Ablation: NO shoulder normalization.
+#
+#     make ablations
+#
+# The main pipeline centres every frame on the shoulder midpoint and scales by
+# shoulder width. That removes where the signer stands and how large they
+# appear -- both nuisance variables for recognising a sign, and both strong
+# identity cues. So normalization is not a neutral preprocessing choice: it
+# suppresses part of the very signal the privacy measurement is about.
+#
+# A reviewer will ask whether the privacy numbers are an artefact of that
+# choice. This config answers it by running the identical grid with
+# normalization off. Expect signer-ID to RISE; the size of the rise is the
+# amount of identity that normalization was hiding, and it belongs in the paper.
+
+tag: "ablation-no-normalization"
+seeds: [0, 1]
+subsets: [all_543, dos_santos_75, body_hands_no_face, hands_only, one_hand_21]
+
+paths:
+  data_root: data/raw/lsa64
+  metadata_csv: data/metadata.csv
+  keypoints_dir: data/keypoints
+  results_dir: results/ablations
+  checkpoints_dir: checkpoints
+  results_name: results_nonorm.csv
+
+dataset: {name: lsa64, field_order: auto, sign_labels_csv: configs/lsa64_sign_labels.csv}
+pose: {estimator: mediapipe_holistic, min_detection_confidence: 0.4, min_tracking_confidence: 0.4, model_complexity: 1}
+extraction: {workers: 6, dtype: float32, trim_idle: true, overwrite: false}
+
+features:
+  n_frames: 32
+  normalize: false      # <-- the ablation
+  impute: true
+  use_velocity: true
+
+splits:
+  - kind: leave_signers_out
+    n_folds: 3
+    n_val_signers: 1
+    first_fold_only: true
+  - kind: signer_id_held_out_signs
+    n_sign_folds: 3
+    n_val_signs: 6
+
+models:
+  - name: bigru
+    hidden: 160
+    layers: 2
+    dropout: 0.3
+
+training:
+  epochs: 30
+  batch_size: 128
+  lr: 0.002
+  weight_decay: 0.0001
+  warmup_epochs: 2
+  grad_clip: 1.0
+  num_workers: 0
+  device: auto

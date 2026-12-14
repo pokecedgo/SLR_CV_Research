@@ -490,6 +490,104 @@ def tab_tradeoff(results_dir):
     )
 
 
+def tab_attacker(results_dir):
+    """Worst-case attacker: the number a privacy claim must actually be based on."""
+    st.markdown(explain.ATTACKER_EXPLAINER)
+    res = get_results(str(results_dir), results_fingerprint(results_dir))
+    if res is None:
+        st.info("Run `make grid` first.")
+        return
+
+    from spt.analysis import attacker_sensitivity, worst_case_attacker
+
+    wc = worst_case_attacker(res)
+    if wc.empty:
+        st.info("No signer-identification runs yet.")
+        return
+
+    n_attackers = int(wc.attackers_tried.max())
+    if n_attackers < 2:
+        st.warning(
+            f"Only **one** attacker has been run so far, so these are that "
+            f"model's numbers rather than a worst case. Run `make attack` and "
+            f"`make baseline` to train stronger adversaries on the same keypoints."
+        )
+
+    sens = attacker_sensitivity(res)
+    if sens:
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Weakest attacker, average", f"{sens['mean_weakest']:.1%}")
+        c2.metric("Strongest attacker, average", f"{sens['mean_worst_case']:.1%}",
+                  delta=f"{sens['mean_worst_case'] - sens['mean_weakest']:+.1%}")
+        c3.metric("Largest gap on one subset", f"{sens['max_spread']:.1%}",
+                  help=f"on {sens['max_spread_subset']}")
+        st.markdown(
+            f'<div class="quiet">Swapping the attacker changes how much identity '
+            f"comes out by <strong>{sens['mean_spread']:.1%} on average</strong>. "
+            "Any privacy figure quoted from a single model is that model's limit, "
+            "not the data's.</div>",
+            unsafe_allow_html=True,
+        )
+
+    show = wc.rename(columns={
+        "subset": "Keypoint set", "n_points": "Points",
+        "weakest_signer_acc": "Weakest attacker", "weakest_attacker": "(model)",
+        "worst_case_signer_acc": "Strongest attacker", "worst_case_attacker": "(model) ",
+        "best_eer_for_attacker": "Best EER achieved", "spread": "Gap",
+        "attackers_tried": "Attackers",
+    })
+    st.dataframe(
+        show[["Keypoint set", "Points", "Weakest attacker", "(model)",
+              "Strongest attacker", "(model) ", "Best EER achieved", "Gap",
+              "Attackers"]].round(3),
+        hide_index=True, width="stretch", height=430,
+    )
+
+    fig, ax = plt.subplots(figsize=(10, 5.0), facecolor=CANVAS)
+    ax.set_facecolor(CANVAS)
+    xs = range(len(wc))
+    ax.plot(xs, wc.weakest_signer_acc, color=SIGNAL, marker="o", linewidth=2,
+            markersize=6, label="Weakest attacker tried",
+            markeredgecolor=CANVAS, markeredgewidth=1.4)
+    ax.plot(xs, wc.worst_case_signer_acc, color=RISK, marker="D", linewidth=2,
+            markersize=6, label="Strongest attacker tried",
+            markeredgecolor=CANVAS, markeredgewidth=1.4)
+    ax.fill_between(xs, wc.weakest_signer_acc, wc.worst_case_signer_acc,
+                    color=RISK, alpha=0.10)
+    chance = float(res[res.task == "signer_id"].chance.iloc[0])
+    ax.axhline(chance, color=INK_SOFT, linewidth=1, linestyle=(0, (4, 3)))
+    ax.text(len(wc) - 0.5, chance, "  random guess", color=INK_SOFT, fontsize=8,
+            va="center")
+    ax.set_xticks(list(xs))
+    ax.set_xticklabels([f"{r.subset}  ({int(r.n_points)})" for r in wc.itertuples()],
+                       fontsize=7.5, rotation=38, ha="right",
+                       rotation_mode="anchor", color=INK_SOFT)
+    ax.set_ylim(-0.03, 1.03)
+    ax.yaxis.set_major_formatter(
+        matplotlib.ticker.FuncFormatter(lambda v, _: f"{v * 100:.0f}%"))
+    ax.grid(True, color=RULE, linewidth=.8)
+    ax.set_axisbelow(True)
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+    for s in ("left", "bottom"):
+        ax.spines[s].set_color(RULE)
+    ax.tick_params(colors=INK_SOFT, labelsize=9, length=0)
+    ax.set_ylabel("How often the signer was identified", color=INK_SOFT)
+    leg = ax.legend(loc="lower left", bbox_to_anchor=(0, 1.005), ncol=2,
+                    frameon=False, fontsize=9)
+    for t in leg.get_texts():
+        t.set_color(INK_SOFT)
+    fig.tight_layout()
+    st.pyplot(fig, width="stretch")
+    plt.close(fig)
+    st.markdown(
+        '<div class="quiet">The shaded band is the range between the weakest and '
+        "strongest attacker on identical keypoints. A wide band means that set's "
+        "privacy is unresolved.</div>",
+        unsafe_allow_html=True,
+    )
+
+
 def tab_confusion(results_dir):
     st.markdown(explain.TAB_HELP["confusion"])
     conf_dir = Path(results_dir) / "confusion"
@@ -624,15 +722,18 @@ def main() -> None:
     render_header(head, subsets, n_runs)
     render_number_guide()
 
-    t1, t2, t3, t4 = st.tabs(
-        ["Watch a signer", "The trade-off", "All results", "Which signs get confused"])
+    t1, t2, t3, t4, t5 = st.tabs(
+        ["Watch a signer", "The trade-off", "How exposed is the signer?",
+         "All results", "Which signs get confused"])
     with t1:
         tab_watch(cfg, subsets, kp_dir, meta_csv)
     with t2:
         tab_tradeoff(results_dir)
     with t3:
-        tab_results(results_dir)
+        tab_attacker(results_dir)
     with t4:
+        tab_results(results_dir)
+    with t5:
         tab_confusion(results_dir)
 
 

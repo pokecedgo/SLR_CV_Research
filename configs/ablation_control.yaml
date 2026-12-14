@@ -1,0 +1,58 @@
+# Ablation CONTROL: both features on.
+#
+#     make ablations
+#
+# The matched baseline for ablation_nonorm and ablation_novel: same 5 subsets,
+# same folds, same seeds, same budget, with normalization and velocity both ON.
+#
+# Without this, the ablations would have to be compared against the main grid,
+# which used different fold counts and seeds -- any difference would confound
+# the ablation with the protocol change. This makes each comparison a clean
+# one-variable swap.
+
+tag: "ablation-control"
+seeds: [0, 1]
+subsets: [all_543, dos_santos_75, body_hands_no_face, hands_only, one_hand_21]
+
+paths:
+  data_root: data/raw/lsa64
+  metadata_csv: data/metadata.csv
+  keypoints_dir: data/keypoints
+  results_dir: results/ablations
+  checkpoints_dir: checkpoints
+  results_name: results_control.csv
+
+dataset: {name: lsa64, field_order: auto, sign_labels_csv: configs/lsa64_sign_labels.csv}
+pose: {estimator: mediapipe_holistic, min_detection_confidence: 0.4, min_tracking_confidence: 0.4, model_complexity: 1}
+extraction: {workers: 6, dtype: float32, trim_idle: true, overwrite: false}
+
+features:
+  n_frames: 32
+  normalize: true       # control: both features ON
+  impute: true
+  use_velocity: true
+
+splits:
+  - kind: leave_signers_out
+    n_folds: 3
+    n_val_signers: 1
+    first_fold_only: true
+  - kind: signer_id_held_out_signs
+    n_sign_folds: 3
+    n_val_signs: 6
+
+models:
+  - name: bigru
+    hidden: 160
+    layers: 2
+    dropout: 0.3
+
+training:
+  epochs: 30
+  batch_size: 128
+  lr: 0.002
+  weight_decay: 0.0001
+  warmup_epochs: 2
+  grad_clip: 1.0
+  num_workers: 0
+  device: auto
