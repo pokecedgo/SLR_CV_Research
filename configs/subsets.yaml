@@ -18,6 +18,11 @@
 # `source` records provenance. `verbatim: true` means the index list was copied
 # unchanged from the cited code and must not be "tidied".
 
+# Adding a subset: give it a `comment` (tests require one), and prefer
+# composing from regions or named pose points over pasting raw indices. Raw
+# indices are for reproducing a published set verbatim, in which case set
+# `verbatim: true` and add a test against the source.
+
 subsets:
 
   # ---------------------------------------------------------------- full set
