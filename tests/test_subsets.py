@@ -151,3 +151,18 @@ def test_circular_ref_raises(tmp_path):
     )
     with pytest.raises(SubsetError, match="circular"):
         load_subsets(path=bad, face_regions={})
+
+
+def test_pose_index_rejects_unknown_name():
+    with pytest.raises(ValueError, match="unknown pose landmark"):
+        layout.pose_index("left_elbowe")
+
+
+def test_region_of_rejects_out_of_range():
+    with pytest.raises(ValueError, match="out of range"):
+        layout.region_of(layout.N_TOTAL)
+
+
+def test_region_counts_sum_to_real_point_total(subsets):
+    for name, sub in subsets.items():
+        assert sum(sub.region_counts.values()) == len(sub.indices), name
