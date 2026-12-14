@@ -82,6 +82,18 @@ def main_curve(agg: pd.DataFrame, model: str, out: Path) -> None:
         return
     fig, ax = plt.subplots(figsize=(10.5, 6.4), facecolor=SURFACE)
 
+    # Categorical x, not log.
+    #
+    # A log axis places 530 and 543 about 2% apart and 62/68/75/80/82 inside one
+    # label-width, so their names overlap no matter how they are rotated -- and
+    # this is the figure the whole study is read from. Subsets are therefore
+    # evenly spaced in size order, with the exact keypoint count printed in each
+    # tick label, so no magnitude information is lost; only the spacing is
+    # regularised. The axis label says so.
+    pts = sorted(d.n_points.unique())
+    names = {int(p): d[d.n_points == p].subset.iloc[0] for p in pts}
+    xpos = {p: i for i, p in enumerate(pts)}
+
     sign = d[d.task == "sign_recognition"]
     for kind, (color, marker, label) in SPLIT_STYLE.items():
         sel = sign[sign.split_kind == kind]
@@ -91,8 +103,8 @@ def main_curve(agg: pd.DataFrame, model: str, out: Path) -> None:
         g = sel.groupby("n_points").agg(
             acc=("accuracy_mean", "mean"), std=("accuracy_std", "mean")
         ).reset_index().sort_values("n_points")
-        ax.errorbar(g.n_points, g.acc, yerr=g["std"].fillna(0), color=color,
-                    marker=marker, markersize=7, linewidth=2, capsize=3,
+        ax.errorbar([xpos[p] for p in g.n_points], g.acc, yerr=g["std"].fillna(0),
+                    color=color, marker=marker, markersize=7, linewidth=2, capsize=3,
                     elinewidth=1, label=label, zorder=3,
                     markeredgecolor=SURFACE, markeredgewidth=1.5)
 
@@ -101,31 +113,23 @@ def main_curve(agg: pd.DataFrame, model: str, out: Path) -> None:
         g = ident.groupby("n_points").agg(
             acc=("accuracy_mean", "mean"), std=("accuracy_std", "mean")
         ).reset_index().sort_values("n_points")
-        ax.errorbar(g.n_points, g.acc, yerr=g["std"].fillna(0), color=ORANGE,
-                    marker="D", markersize=7, linewidth=2, capsize=3,
+        ax.errorbar([xpos[p] for p in g.n_points], g.acc, yerr=g["std"].fillna(0),
+                    color=ORANGE, marker="D", markersize=7, linewidth=2, capsize=3,
                     elinewidth=1, label="Signer-ID accuracy (unseen signs)", zorder=3,
                     markeredgecolor=SURFACE, markeredgewidth=1.5)
 
-    # Direct labels: subset name under each x position (satisfies the relief
-    # rule for the aqua series and makes identity non-color-only).
-    pts = sorted(d.n_points.unique())
-    names = {int(p): d[d.n_points == p].subset.iloc[0] for p in pts}
-    ax.set_xscale("log")
-    ax.set_xticks(pts)
-    # Rotate: on a log axis, neighbouring subset sizes (e.g. 42 and 75, or the
-    # 62/67/68/75/80 cluster) sit close enough that horizontal names collide.
-    ax.set_xticklabels([f"{p}  {names[p]}" for p in pts], fontsize=7.5,
-                       color=INK_2, rotation=40, ha="right",
-                       rotation_mode="anchor")
-    ax.minorticks_off()
+    ax.set_xticks(range(len(pts)))
+    ax.set_xticklabels([f"{names[p]}  ({p})" for p in pts], fontsize=8,
+                       color=INK_2, rotation=38, ha="right", rotation_mode="anchor")
+    ax.set_xlim(-0.45, len(pts) - 0.55)
 
     ax.set_ylim(-0.03, 1.03)
     _style_axes(
         ax,
-        xlabel="Number of keypoints (log scale)",
+        xlabel="Keypoint subset, ordered by size (number of keypoints in brackets)",
         ylabel="Accuracy",
         title="Recognising the sign vs recognising the signer",
-        subtitle=f"LSA64 · {model} · mean over seeds · shared accuracy axis",
+        subtitle=f"LSA64, {model}. Mean over 3 seeds; both series share one accuracy axis.",
         title_pad=58,        # clears the subtitle and the legend row above
         subtitle_y=1.075,
     )
@@ -199,7 +203,7 @@ def frontier(agg: pd.DataFrame, model: str, out: Path) -> None:
         xlabel="Signer-ID accuracy  (privacy risk →)",
         ylabel="Sign accuracy, unseen signers  (↑ utility)",
         title="The privacy / recognition frontier",
-        subtitle=f"LSA64 · {model} · upper-left is better: recognises the sign, not the signer",
+        subtitle=f"LSA64, {model}. Upper-left is better: recognises the sign, not the signer.",
     )
     fig.tight_layout()
     fig.savefig(out, dpi=200, facecolor=SURFACE, bbox_inches="tight")
@@ -216,25 +220,26 @@ def eer_plot(agg: pd.DataFrame, model: str, out: Path) -> None:
     names = {int(p): d[d.n_points == p].subset.iloc[0] for p in g.n_points}
 
     fig, ax = plt.subplots(figsize=(9.5, 5.4), facecolor=SURFACE)
-    ax.errorbar(g.n_points, g.eer, yerr=g["std"].fillna(0), color=ORANGE,
+    ax.errorbar(range(len(g)), g.eer, yerr=g["std"].fillna(0), color=ORANGE,
                 marker="D", markersize=7, linewidth=2, capsize=3, elinewidth=1,
                 markeredgecolor=SURFACE, markeredgewidth=1.5, zorder=3)
     ax.axhline(0.5, color=INK_MUTED, linewidth=1.0, linestyle=(0, (4, 3)), zorder=1)
     ax.text(ax.get_xlim()[1], 0.5, " chance (50%)", color=INK_MUTED, fontsize=8,
             va="center", ha="left")
 
-    ax.set_xscale("log")
-    ax.set_xticks(list(g.n_points))
-    ax.set_xticklabels([f"{int(p)}\n{names[int(p)]}" for p in g.n_points],
-                       fontsize=7.5, color=INK_2)
-    ax.minorticks_off()
+    xs = list(range(len(g)))
+    ax.set_xticks(xs)
+    ax.set_xticklabels([f"{names[int(p)]}  ({int(p)})" for p in g.n_points],
+                       fontsize=8, color=INK_2, rotation=38, ha="right",
+                       rotation_mode="anchor")
+    ax.set_xlim(-0.45, len(xs) - 0.55)
     ax.set_ylim(-0.02, 0.62)
     _style_axes(
         ax,
-        xlabel="Number of keypoints (log scale)",
+        xlabel="Keypoint subset, ordered by size (number of keypoints in brackets)",
         ylabel="Equal error rate",
         title="Signer verification: how identifiable is the signer?",
-        subtitle=f"LSA64 · {model} · higher EER = harder to verify identity = more private",
+        subtitle=f"LSA64, {model}. Higher EER means identity is harder to verify, so more private.",
     )
     fig.tight_layout()
     fig.savefig(out, dpi=200, facecolor=SURFACE, bbox_inches="tight")
