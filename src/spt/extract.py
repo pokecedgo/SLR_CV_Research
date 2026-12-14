@@ -26,6 +26,8 @@ import numpy as np
 from . import features
 from .pose.base import create as create_estimator
 
+__all__ = ["ExtractResult", "extract_all", "load_clip", "npz_path", "is_valid_npz"]
+
 # Keep per-worker native thread pools small: we parallelise across processes,
 # and oversubscribing cores makes MediaPipe slower, not faster.
 for _var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
