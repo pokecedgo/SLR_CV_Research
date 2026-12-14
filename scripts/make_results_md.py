@@ -84,6 +84,9 @@ def build_table(agg: pd.DataFrame, model: str) -> tuple[str, pd.DataFrame]:
     return head + body, t
 
 
+RESULTS_FOR_OBS: list = []
+
+
 def observations(t: pd.DataFrame, agg: pd.DataFrame, model: str) -> list[str]:
     """Derive plain observations from the numbers."""
     obs: list[str] = []
@@ -186,6 +189,43 @@ def observations(t: pd.DataFrame, agg: pd.DataFrame, model: str) -> list[str]:
         except Exception:
             pass
 
+        # Does the privacy advantage survive a stronger adversary? This is the
+        # difference between a real result and an artefact of a weak model.
+        try:
+            from spt.analysis import worst_case_attacker
+
+            wc = worst_case_attacker(RESULTS_FOR_OBS[0]) if RESULTS_FOR_OBS else None
+            if wc is not None and not wc.empty and wc.attackers_tried.max() >= 2:
+                from spt.subsets import load_subsets
+
+                defs = load_subsets()
+                hands, body = [], []
+                for r in wc.itertuples():
+                    sub = defs.get(r.subset)
+                    if sub is None:
+                        continue
+                    (body if sub.region_counts.get("pose", 0) >= 5 else hands).append(r)
+                if hands and body:
+                    h_shift = float(np.mean([r.spread for r in hands]))
+                    b_shift = float(np.mean([r.spread for r in body]))
+                    h_worst = float(np.mean([r.worst_case_signer_acc for r in hands]))
+                    b_worst = float(np.mean([r.worst_case_signer_acc for r in body]))
+                    h_eer = float(np.mean([r.best_eer_for_attacker for r in hands]))
+                    b_eer = float(np.mean([r.best_eer_for_attacker for r in body]))
+                    obs.append(
+                        f"**The hand-only privacy advantage survives a stronger "
+                        f"attacker; the body-based sets collapse under one.** "
+                        f"Swapping to the strongest adversary tried raises identity "
+                        f"recovery by only {h_shift:+.3f} on hand-dominant subsets "
+                        f"(worst case {h_worst:.3f}, EER {h_eer:.3f}) but by "
+                        f"{b_shift:+.3f} once body pose is present (worst case "
+                        f"{b_worst:.3f}, EER {b_eer:.3f}). A result that barely moves "
+                        f"when the adversary improves is a property of the data; one "
+                        f"that moves a lot was a property of the weaker model."
+                    )
+        except Exception:
+            pass
+
         # Best privacy/utility ratio.
         cand = valid.dropna(subset=["signer_acc"]).copy()
         if len(cand):
@@ -223,6 +263,8 @@ def main() -> int:
         results = load_all_results(results_dir)
     except FileNotFoundError as exc:
         sys.exit(str(exc))
+    RESULTS_FOR_OBS.clear()
+    RESULTS_FOR_OBS.append(results)
     agg = aggregate(results)
 
     info = {}

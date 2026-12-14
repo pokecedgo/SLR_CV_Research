@@ -1,13 +1,11 @@
 {
-  "config_file": "configs/default.yaml",
-  "tag": "lsa64-full",
-  "git_commit": "648c994c7769c566b46a31268202a5beb5bd66a8",
-  "elapsed_minutes": 995.73,
-  "n_runs": 225,
+  "config_file": "configs/baseline_resnet.yaml",
+  "tag": "lsa64-baseline-resnet",
+  "git_commit": "9acac50ee7e529d1f32b1da47b2a060bf8a0db3e",
+  "elapsed_minutes": 1677.96,
+  "n_runs": 30,
   "seeds": [
-    0,
-    1,
-    2
+    0
   ],
   "platform": "macOS-26.5.1-arm64-arm-64bit",
   "python": "3.11.16",
