@@ -40,6 +40,12 @@ class SequenceModel(nn.Module):
 
 
 def flatten_points(x: torch.Tensor) -> torch.Tensor:
-    """(B, T, P, C) -> (B, T, P*C)."""
+    """(B, T, P, C) -> (B, T, P*C).
+
+    Flattening discards which channel belongs to which landmark, so any model
+    using this learns that structure from data rather than being given it. That
+    is deliberate: imposing a skeleton graph would help larger subsets more than
+    small ones and confound the comparison this study makes.
+    """
     b, t, p, c = x.shape
     return x.reshape(b, t, p * c)
