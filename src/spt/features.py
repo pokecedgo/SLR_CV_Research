@@ -175,7 +175,7 @@ def impute_linear(coords: np.ndarray, mask: np.ndarray) -> np.ndarray:
     return out
 
 
-def resample_time(arr: np.ndarray, n_out: int) -> np.ndarray:
+def resample_time(arr: np.ndarray, n_out: int) -> np.ndarray:  # noqa: D401
     """Resample along axis 0 to exactly `n_out` steps by linear interpolation.
 
     Used instead of cropping/padding so every clip contributes its whole
@@ -183,6 +183,8 @@ def resample_time(arr: np.ndarray, n_out: int) -> np.ndarray:
     correlates with the sign, and with the signer's pace -- padding to a fixed
     length would hand the model a shortcut.)
     """
+    if n_out < 1:
+        raise ValueError(f"n_out must be >= 1, got {n_out}")
     T = arr.shape[0]
     if T == n_out:
         return arr.copy()
