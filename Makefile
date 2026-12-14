@@ -85,7 +85,7 @@ smoke:  ## End-to-end pipeline check on 2 signers x 5 signs
 	$(PY) scripts/run_grid.py --config configs/smoke.yaml
 	$(PY) scripts/make_plot.py --config configs/smoke.yaml
 
-all:  ## metadata -> extract -> grid -> plot -> RESULTS.md
+all:  ## metadata -> extract -> grid -> baseline -> plot -> RESULTS.md
 	$(MAKE) metadata CONFIG=$(CONFIG)
 	$(MAKE) extract  CONFIG=$(CONFIG)
 	$(MAKE) grid     CONFIG=$(CONFIG)
