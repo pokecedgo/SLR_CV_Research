@@ -237,3 +237,8 @@ def test_trim_idle_never_returns_empty_range():
 def test_trim_idle_short_clip_untouched():
     coords, mask = make_clip(T=5)
     assert trim_idle(coords, mask) == (0, 5)
+
+
+def test_resample_time_rejects_non_positive_length():
+    with pytest.raises(ValueError, match="n_out must be >= 1"):
+        resample_time(np.zeros((4, 2, 3), dtype=np.float32), 0)
