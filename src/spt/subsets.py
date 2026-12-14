@@ -10,6 +10,11 @@ import yaml
 
 from . import layout
 
+__all__ = [
+    "Subset", "SubsetError", "load_subsets", "get_subset", "load_face_regions",
+    "DERIVED_POINTS", "SUBSETS_PATH", "FACE_REGIONS_PATH",
+]
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SUBSETS_PATH = REPO_ROOT / "configs" / "subsets.yaml"
 FACE_REGIONS_PATH = REPO_ROOT / "configs" / "face_regions.yaml"
