@@ -178,4 +178,9 @@ def summarize(values: list[float]) -> tuple[float, float]:
 
 
 def chance_level(n_classes: int) -> float:
+    """Accuracy a uniform random guesser achieves over `n_classes`.
+
+    The reference point every accuracy in this study is read against: 1/64 for
+    LSA64 signs, 1/10 for its signers.
+    """
     return 1.0 / n_classes if n_classes else float("nan")
