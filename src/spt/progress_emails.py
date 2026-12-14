@@ -18,6 +18,12 @@ from pathlib import Path
 
 import yaml
 
+__all__ = [
+    "ProgressEmail", "load_all", "save", "mark_sent", "schedule",
+    "next_unsent", "progress_summary",
+    "STATUS_DRAFT", "STATUS_SENT", "STATUS_SCAFFOLD",
+]
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 EMAIL_DIR = REPO_ROOT / "drafts" / "emails"
 
