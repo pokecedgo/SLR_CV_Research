@@ -22,6 +22,11 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+__all__ = [
+    "bootstrap_ci", "wilson_ci", "PairedResult", "paired_permutation_test",
+    "compare_subsets", "worst_case_attacker", "attacker_sensitivity",
+]
+
 
 # --------------------------------------------------------------------------
 # Intervals
