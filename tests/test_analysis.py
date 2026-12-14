@@ -178,3 +178,17 @@ def test_worst_case_empty_without_identification_runs():
                         "task": "sign_recognition", "accuracy": 0.5,
                         "eer": np.nan, "top3": 0.9}])
     assert worst_case_attacker(df).empty
+
+
+def test_bootstrap_ci_is_deterministic_for_a_seed():
+    c = np.array([1.0, 0.0] * 50)
+    assert bootstrap_ci(c, n_boot=500, seed=11) == bootstrap_ci(c, n_boot=500, seed=11)
+
+
+def test_worst_case_spread_is_zero_for_a_single_attacker():
+    df = pd.DataFrame([{"subset": "a", "n_points": 5, "model": "only",
+                        "task": "signer_id", "accuracy": 0.4, "eer": 0.3,
+                        "top3": 0.8}])
+    wc = worst_case_attacker(df)
+    assert wc.iloc[0].spread == 0.0
+    assert wc.iloc[0].attackers_tried == 1
