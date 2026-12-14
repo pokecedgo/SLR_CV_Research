@@ -239,3 +239,17 @@ def test_confusion_matrices_written(mini_corpus):
     cm = np.load(conf[0])
     assert cm.shape == (N_SIGNS, N_SIGNS)
     assert cm.sum() > 0
+
+
+def test_clip_cache_reports_its_shape(mini_corpus):
+    root, df = mini_corpus
+    cfg = make_cfg(root, ["hands_only"], [], [])
+    cache = build_cache(cfg, df, verbose=False)
+    assert len(cache) == cache.coords.shape[0]
+    assert cache.n_frames == cache.coords.shape[1]
+
+
+def test_label_encoder_handles_non_contiguous_ids():
+    mapping, enc = make_label_encoder(np.array([7, 7, 42, 3]))
+    assert sorted(mapping) == [3, 7, 42]
+    assert enc.tolist() == [1, 1, 2, 0]
