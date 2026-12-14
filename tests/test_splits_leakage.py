@@ -203,3 +203,9 @@ def test_detector_catches_signer_missing_from_training_in_id_split(meta):
 def test_unknown_split_kind(meta):
     with pytest.raises(ValueError, match="unknown split kind"):
         build_splits(meta, "no_such_split")
+
+
+def test_split_sizes_and_subframe(meta):
+    (s,) = build_splits(meta, "held_out_repetitions")
+    assert sum(s.sizes.values()) == len(meta)
+    assert len(s.subframe(meta, "test")) == s.sizes["test"]
