@@ -14,6 +14,8 @@ from collections import Counter
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+#: Column order of the metadata CSV. Downstream code reads these by name, but
+#: the order is fixed so a diff of two corpora's metadata lines up.
 METADATA_COLUMNS = [
     "clip_id", "path", "sign_id", "signer_id", "repetition", "sign_label", "dataset",
 ]
