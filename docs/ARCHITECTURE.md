@@ -1,0 +1,34 @@
+# How the code fits together
+
+```
+videos ──► pose/ ──► data/keypoints/*.npz ──► data.py cache ──► models/ ──► results/
+            │            (raw, 543 pts)         (normalised,
+            │                                    resampled)
+       estimator                              subsets.py selects
+       interface                              the columns
+```
+
+| Module | Responsibility |
+|---|---|
+| `layout.py` | the canonical 543-point index order; nothing else may redefine it |
+| `subsets.py` | resolves `configs/subsets.yaml` into concrete index tuples |
+| `datasets/` | corpus adapters; produce `VideoRecord`s and the metadata CSV |
+| `pose/` | pose-estimator interface + MediaPipe Holistic implementation |
+| `extract.py` | resumable, parallel extraction to one `.npz` per clip |
+| `features.py` | normalisation, derived points, imputation, resampling, trimming |
+| `data.py` | one preprocessed cache for all 543 points; subsets slice it |
+| `splits.py` | the three split protocols and the leakage assertions |
+| `models/` | BiGRU, transformer, Skeleton-DML + ResNet-18 |
+| `train.py` | one training loop, one budget |
+| `runner.py` | the grid, and merging results across configs |
+| `metrics.py` | accuracy, macro-F1, top-k, EER |
+| `analysis.py` | intervals, paired tests, worst-case attacker |
+
+## Two invariants worth preserving
+
+**The index layout is face → left hand → pose → right hand.** Every published
+subset's indices assume it. Reordering silently corrupts all of them.
+
+**Missing landmarks are NaN with `mask=False`, never 0.0.** After normalisation
+zero *is* the shoulder midpoint, so zero-filling teaches a model that an
+undetected hand rests at the body centre.
