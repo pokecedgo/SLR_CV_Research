@@ -25,3 +25,13 @@ Yes. Implement `PoseEstimator.process_video` returning
 **Why is mediapipe pinned so precisely?**
 Releases after ~0.10.21 removed `mp.solutions.holistic` entirely. There is no
 drop-in replacement that returns face, hands and body in one pass.
+
+**Why does the dashboard refuse to show a single privacy number?**
+Because there isn't one. Identity recovery depends on the adversary, so the
+dashboard reports the range between the weakest and strongest attacker tried
+and warns when only one has been run.
+
+**Is a low signer-ID score proof of anonymity?**
+No. It is evidence that the attackers tried could not identify people. A
+stronger attacker may still succeed, which is why every figure is phrased as a
+lower bound on leakage.
