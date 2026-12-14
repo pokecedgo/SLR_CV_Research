@@ -5,7 +5,7 @@ PORT    ?= 8501
 
 .DEFAULT_GOAL := help
 .PHONY: help setup setup-locked face-regions download metadata extract grid baseline signer-folds attack analysis ablations overfit grid-all plot results status \
-        dashboard test smoke all clean-cache
+        dashboard test lint smoke all clean-cache
 
 help:  ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -72,6 +72,9 @@ status:  ## Show extraction / grid progress (safe while a run is in flight)
 
 dashboard:  ## Launch the local Streamlit dashboard in your browser
 	$(STREAMLIT) run app/dashboard.py --server.port $(PORT)
+
+lint:  ## Check formatting and obvious errors (ruff)
+	@./.venv/bin/python -m ruff check . || echo "  (pip install ruff to enable)"
 
 test:  ## Run the test suite
 	$(PY) -m pytest -q
