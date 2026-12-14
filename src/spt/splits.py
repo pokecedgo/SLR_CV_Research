@@ -25,10 +25,16 @@ cannot accidentally pair a signer-ID split with a sign-ID head.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Iterator, Literal, Sequence
+from typing import Literal, Sequence
 
 import numpy as np
 import pandas as pd
+
+__all__ = [
+    "Split", "LeakageError", "Target", "build_splits", "assert_no_leakage",
+    "leave_signers_out", "held_out_repetitions", "signer_id_held_out_signs",
+    "BUILDERS",
+]
 
 Target = Literal["sign_id", "signer_id"]
 
