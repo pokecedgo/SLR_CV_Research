@@ -306,6 +306,17 @@ encoding contract; config strictness.
 
 ---
 
+## Status
+
+The LSA64 grid is complete. Known limitations, in the order a reviewer would
+raise them: a single corpus, ten identities, and privacy figures that are lower
+bounds against the adversaries tried so far. See
+[`RESULTS.md`](RESULTS.md) for the numbers and
+[`results/analysis/ANALYSIS.md`](results/analysis/ANALYSIS.md) for the intervals
+and significance tests.
+
+---
+
 ## Citation
 
 ```bibtex
