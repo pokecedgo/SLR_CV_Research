@@ -147,3 +147,19 @@ def test_clip_id_is_stable_and_unique(tmp_path):
     assert len(set(ids)) == len(ids)
     rec = next(r for r in records if r.path.name == "001_002_003.mp4")
     assert rec.clip_id == "lsa64_s001_p002_r003"
+
+
+def test_video_record_row_keeps_path_relative(tmp_path):
+    root = make_tree(tmp_path / "lsa64")
+    rec = LSA64Adapter(root).discover()[0]
+    row = rec.as_row(root=root)
+    assert not row["path"].startswith("/")
+    assert row["path"].endswith(".mp4")
+
+
+def test_verify_detects_duplicate_clip_ids(tmp_path):
+    root = make_tree(tmp_path / "lsa64")
+    adapter = LSA64Adapter(root, field_order="sign_signer_repetition")
+    records = adapter.discover()
+    problems = adapter.verify(records + [records[0]], strict=False)
+    assert any("duplicate" in p for p in problems)
