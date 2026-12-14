@@ -62,3 +62,6 @@ results/*_partial.csv
 # If you make the repo private and want the archive version-controlled, delete
 # these two lines.
 drafts/emails/
+
+# Ruff cache
+.ruff_cache/
