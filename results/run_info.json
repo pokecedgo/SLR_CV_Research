@@ -1,11 +1,13 @@
 {
-  "config_file": "configs/baseline_resnet.yaml",
-  "tag": "lsa64-baseline-resnet",
-  "git_commit": "9acac50ee7e529d1f32b1da47b2a060bf8a0db3e",
-  "elapsed_minutes": 1677.96,
-  "n_runs": 30,
+  "config_file": "configs/signer_folds.yaml",
+  "tag": "lsa64-signer-folds",
+  "git_commit": "42b54b43d8e45e01422ff282928a37907ff5aa96",
+  "elapsed_minutes": 64.99,
+  "n_runs": 225,
   "seeds": [
-    0
+    0,
+    1,
+    2
   ],
   "platform": "macOS-26.5.1-arm64-arm-64bit",
   "python": "3.11.16",
