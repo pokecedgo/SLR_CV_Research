@@ -28,3 +28,11 @@ picks their own model.
 **Underpowered comparison** — one where the test could not have returned
 significance for any effect size, because too few paired runs exist. Reported
 explicitly so it is never mistaken for "no effect".
+
+**Macro-F1** — the average per-class F1 score, giving each sign equal weight.
+It falls when a model is accurate overall but ignores rare classes, which plain
+accuracy hides.
+
+**Top-3 accuracy** — how often the correct answer is among the model's three
+best guesses. For identification it is the more alarming number: a shortlist of
+three out of ten people is already a serious privacy loss.
