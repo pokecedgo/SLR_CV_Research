@@ -1,5 +1,8 @@
 """Dataset registry.
 
+Adapters are constructed from a Config, never directly, so the dataset name in
+a YAML file is the single place a corpus is selected.
+
 To add a corpus: subclass DatasetAdapter, implement discover(), register it
 here. Nothing else in the codebase changes.
 """
