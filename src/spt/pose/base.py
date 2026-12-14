@@ -38,7 +38,12 @@ class PoseEstimator(ABC):
         """Return (coords, mask, visibility) for one video."""
 
     def close(self) -> None:
-        """Release any native resources."""
+        """Release any native resources.
+
+        MediaPipe graphs hold native memory that is not freed by garbage
+        collection alone, which matters when thousands of clips are processed
+        in one worker.
+        """
 
     def __enter__(self):
         return self
