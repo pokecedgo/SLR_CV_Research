@@ -143,7 +143,12 @@ class SplitCfg:
 
 @dataclass
 class TrainingCfg:
-    """One budget for every subset, so results stay comparable."""
+    """One budget for every subset, so results stay comparable.
+
+    Comparability is *within* a model, not across models: the attacker config
+    deliberately trains longer, because an adversary is not bound by the
+    study's own fairness constraint.
+    """
 
     epochs: int = 30
     batch_size: int = 32
