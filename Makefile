@@ -5,7 +5,7 @@ PORT    ?= 8501
 
 .DEFAULT_GOAL := help
 .PHONY: help setup setup-locked face-regions download metadata extract grid baseline signer-folds attack analysis ablations overfit grid-all plot results status \
-        dashboard test lint smoke all docs clean-cache
+        dashboard test lint smoke all docs clean-cache clean-results disk
 
 help:  ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -98,3 +98,12 @@ docs:  ## List the written documentation
 
 clean-cache:  ## Delete the preprocessed clip cache (keeps raw keypoints)
 	rm -f data/clip_cache_*.npz
+
+clean-results:  ## Delete generated results, keeping raw keypoints and videos
+	rm -rf results/figures results/analysis results/confusion results/verification
+	rm -f results/results*.csv results/aggregated*.csv results/tradeoff*.csv
+
+disk:  ## Show what this project is using on disk
+	@du -sh data/raw data/keypoints results .venv 2>/dev/null || true
+	@du -ch data/clip_cache_*.npz 2>/dev/null | tail -1 || true
+	@df -h . | tail -1
