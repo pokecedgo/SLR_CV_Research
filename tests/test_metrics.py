@@ -180,3 +180,8 @@ def test_summarize_mean_std_and_nan_handling():
 def test_chance_level():
     assert chance_level(10) == pytest.approx(0.10)
     assert chance_level(64) == pytest.approx(1 / 64)
+
+
+def test_top_k_rejects_k_below_one():
+    with pytest.raises(ValueError, match="k must be >= 1"):
+        top_k_accuracy(np.eye(3), np.arange(3), k=0)
