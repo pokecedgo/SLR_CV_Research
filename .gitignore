@@ -53,3 +53,6 @@ dist/
 
 # Smoke-test output is throwaway; the real run writes results/ directly.
 results/smoke/
+
+# In-progress grid snapshots, rewritten after every run.
+results/*_partial.csv
