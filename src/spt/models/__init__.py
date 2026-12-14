@@ -1,5 +1,8 @@
 """Model registry.
 
+Every model is also a potential *adversary*: the same classes train the
+signer-identification head, which is how the worst-case attacker is measured.
+
 Every model takes (B, T, P, C) keypoint sequences and returns logits, and
 exposes `embed()` for the penultimate representation -- which the signer
 verification EER is computed from.
