@@ -26,7 +26,13 @@ def accuracy(logits: np.ndarray, y_true: np.ndarray) -> float:
 
 
 def top_k_accuracy(logits: np.ndarray, y_true: np.ndarray, k: int = 3) -> float:
-    """Fraction of samples whose true class is within the top k scores."""
+    """Fraction of samples whose true class is within the top k scores.
+
+    `k` is clamped to the number of classes, so top-3 on a 2-class problem
+    returns 1.0 rather than raising.
+    """
+    if k < 1:
+        raise ValueError(f"k must be >= 1, got {k}")
     logits = np.asarray(logits)
     y_true = np.asarray(y_true)
     if len(y_true) == 0:
