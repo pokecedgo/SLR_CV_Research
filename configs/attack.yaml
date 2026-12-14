@@ -1,0 +1,93 @@
+# Attacker-strength study — how much identity can the BEST adversary extract?
+#
+#     make attack
+#
+# WHY THIS EXISTS
+# A privacy number produced by one model is a statement about that model, not
+# about the keypoints. The main grid's BiGRU recovered signer identity at 0.21
+# from hands-only subsets and 0.70 from all_543 — but the Skeleton-DML/ResNet-18
+# baseline, on identical keypoints, reached 0.99 on all_543 and 0.91 on a
+# face+hands subset with no body pose at all. The weak model was measuring its
+# own capacity, not the information in the data.
+#
+# A real attacker chooses their own architecture and trains as long as they
+# like. So the reportable privacy figure is the MAXIMUM identity extracted by
+# any adversary tried, and the honest framing of every such number is
+# "at least this much leaks" — never "only this much leaks".
+#
+# This config therefore:
+#   - runs ONLY the signer-identification split
+#   - trains several architectures per subset
+#   - gives each a LONGER budget than the main grid (60 epochs vs 30), because
+#     an attacker is not bound by the study's comparability budget
+#
+# spt.analysis.worst_case_attacker() aggregates these with the main grid and the
+# ResNet baseline into a per-subset worst case.
+
+tag: "lsa64-attack"
+
+seeds: [0]
+subsets: all
+
+paths:
+  data_root: data/raw/lsa64
+  metadata_csv: data/metadata.csv
+  keypoints_dir: data/keypoints
+  results_dir: results
+  checkpoints_dir: checkpoints
+  results_name: results_attack.csv
+
+dataset:
+  name: lsa64
+  field_order: auto
+  sign_labels_csv: configs/lsa64_sign_labels.csv
+
+pose:
+  estimator: mediapipe_holistic
+  min_detection_confidence: 0.4
+  min_tracking_confidence: 0.4
+  model_complexity: 1
+
+extraction:
+  workers: 6
+  dtype: float32
+  trim_idle: true
+  overwrite: false
+
+features:
+  n_frames: 32
+  normalize: true
+  impute: true
+  use_velocity: true
+
+# Identification only. Sign recognition is not an attack.
+splits:
+  - kind: signer_id_held_out_signs
+    n_sign_folds: 3      # 3 folds x 2 architectures = 6 attack runs per subset
+    n_val_signs: 6
+
+# Two further architectures, both given more capacity than the main grid's
+# model. Combined with the main grid (bigru) and the reference baseline
+# (skeleton_dml_resnet18), that is four distinct adversaries per subset.
+models:
+  - name: transformer
+    hidden: 256
+    layers: 3
+    dropout: 0.2
+    n_heads: 8
+  - name: bigru
+    hidden: 384        # main grid used 160
+    layers: 3          # main grid used 2
+    dropout: 0.2
+
+training:
+  epochs: 60           # main grid used 30; the attacker gets longer
+  batch_size: 128
+  lr: 0.002
+  weight_decay: 0.00005
+  warmup_epochs: 3
+  grad_clip: 1.0
+  early_stop_patience: 0
+  num_workers: 0
+  device: auto
+  amp: false

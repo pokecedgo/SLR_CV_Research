@@ -4,7 +4,7 @@ CONFIG  ?= configs/default.yaml
 PORT    ?= 8501
 
 .DEFAULT_GOAL := help
-.PHONY: help setup setup-locked face-regions download metadata extract grid baseline grid-all plot results status \
+.PHONY: help setup setup-locked face-regions download metadata extract grid baseline signer-folds attack analysis grid-all plot results status \
         dashboard test smoke all clean-cache
 
 help:  ## Show available targets
@@ -35,6 +35,15 @@ extract:  ## Run MediaPipe Holistic over every video (resumable, parallel)
 
 grid:  ## Run the main grid (BiGRU: every subset x split x 3 seeds)
 	$(PY) scripts/run_grid.py --config $(CONFIG)
+
+signer-folds:  ## Re-run signer-ID with 5 sign folds (statistical power)
+	$(PY) scripts/run_grid.py --config configs/signer_folds.yaml
+
+attack:  ## Attacker-strength study: how much identity can the BEST model extract?
+	$(PY) scripts/run_grid.py --config configs/attack.yaml
+
+analysis:  ## Worst-case attacker, confidence intervals, paired significance tests
+	$(PY) scripts/make_analysis.py --config $(CONFIG)
 
 baseline:  ## Run the dos Santos ResNet-18 reference baseline (reduced grid)
 	$(PY) scripts/run_grid.py --config configs/baseline_resnet.yaml

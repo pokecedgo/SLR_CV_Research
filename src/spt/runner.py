@@ -76,6 +76,8 @@ def run_grid(cfg, *, verbose: bool = True, progress_path: Path | None = None) ->
     rows: list[dict] = []
     conf_dir = results_dir / "confusion"
     conf_dir.mkdir(parents=True, exist_ok=True)
+    verif_dir = results_dir / "verification"
+    verif_dir.mkdir(parents=True, exist_ok=True)
     t_start = time.time()
     done = 0
 
@@ -125,11 +127,17 @@ def run_grid(cfg, *, verbose: bool = True, progress_path: Path | None = None) ->
                         is_identification=is_id,
                     )
 
+                    stem = (f"{subset.name}__{split.name}__"
+                            f"{model_cfg.name}__s{seed}")
                     if res.confusion is not None:
-                        np.save(
-                            conf_dir / f"{subset.name}__{split.name}__"
-                                       f"{model_cfg.name}__s{seed}.npy",
-                            res.confusion,
+                        np.save(conf_dir / f"{stem}.npy", res.confusion)
+
+                    # Pair scores for DET curves, identification runs only.
+                    if res.verification_scores is not None and len(res.verification_scores):
+                        np.savez_compressed(
+                            verif_dir / f"{stem}.npz",
+                            scores=res.verification_scores.astype(np.float32),
+                            labels=res.verification_labels.astype(np.int8),
                         )
 
                     rows.append({

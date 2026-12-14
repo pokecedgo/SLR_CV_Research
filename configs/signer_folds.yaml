@@ -1,0 +1,51 @@
+# Signer-identification re-run with 5-fold sign splits, for statistical power.
+#
+#     make signer-folds
+#
+# The main grid ran the signer-ID split as a single sign partition. With 3 seeds
+# that is 3 paired observations, and a two-sided sign-flip permutation test over
+# 3 pairs cannot produce p < 0.25 regardless of effect size -- so every privacy
+# comparison came back "not significant" even where the difference was +0.30
+# with a confidence interval nowhere near zero.
+#
+# This config re-runs the identification task only, with 5 disjoint sign folds
+# (every sign held out exactly once) x 3 seeds = 15 paired runs per subset.
+# Sign-recognition results are untouched and are not recomputed.
+
+tag: "lsa64-signer-folds"
+seeds: [0, 1, 2]
+subsets: all
+
+paths:
+  data_root: data/raw/lsa64
+  metadata_csv: data/metadata.csv
+  keypoints_dir: data/keypoints
+  results_dir: results
+  checkpoints_dir: checkpoints
+  results_name: results_signerfolds.csv
+
+dataset: {name: lsa64, field_order: auto, sign_labels_csv: configs/lsa64_sign_labels.csv}
+pose: {estimator: mediapipe_holistic, min_detection_confidence: 0.4, min_tracking_confidence: 0.4, model_complexity: 1}
+extraction: {workers: 6, dtype: float32, trim_idle: true, overwrite: false}
+features: {n_frames: 32, normalize: true, impute: true, use_velocity: true}
+
+splits:
+  - kind: signer_id_held_out_signs
+    n_sign_folds: 5
+    n_val_signs: 6
+
+models:
+  - name: bigru
+    hidden: 160
+    layers: 2
+    dropout: 0.3
+
+training:
+  epochs: 30
+  batch_size: 128
+  lr: 0.002
+  weight_decay: 0.0001
+  warmup_epochs: 2
+  grad_clip: 1.0
+  num_workers: 0
+  device: auto

@@ -50,9 +50,16 @@ class RunResult:
     n_test: int = 0
     epochs_run: int = 0
     final_train_loss: float = float("nan")
+    #: Per-epoch (train_acc, test_acc) when track_history=True. The gap between
+    #: them is what distinguishes "this subset carries less information" from
+    #: "this subset has too many input dimensions for the training set".
+    history: list = field(default_factory=list, repr=False)
     confusion: np.ndarray | None = field(default=None, repr=False)
     test_logits: np.ndarray | None = field(default=None, repr=False)
     test_targets: np.ndarray | None = field(default=None, repr=False)
+    #: Cosine-similarity pair scores and genuine/impostor labels, for DET curves.
+    verification_scores: np.ndarray | None = field(default=None, repr=False)
+    verification_labels: np.ndarray | None = field(default=None, repr=False)
 
 
 def _loader(x, y, batch_size, shuffle, seed, num_workers=0):
@@ -109,6 +116,7 @@ def train_and_evaluate(
     seed: int,
     is_identification: bool,
     verbose: bool = False,
+    track_history: bool = False,
 ) -> RunResult:
     """Train with a fixed budget, then evaluate on the test partition."""
     import torch
@@ -168,6 +176,17 @@ def train_and_evaluate(
             n_batches += 1
         last_loss = epoch_loss / max(1, n_batches)
         result.epochs_run = epoch + 1
+
+        if track_history:
+            tr_logits, tr_targets, _ = evaluate(model, train_loader, device, n_classes)
+            te_logits, te_targets, _ = evaluate(model, test_loader, device, n_classes)
+            result.history.append({
+                "epoch": epoch + 1,
+                "loss": last_loss,
+                "train_acc": M.accuracy(tr_logits, tr_targets),
+                "test_acc": M.accuracy(te_logits, te_targets),
+            })
+            model.train()
         if verbose and (epoch + 1) % max(1, cfg.epochs // 5) == 0:
             print(f"    epoch {epoch + 1}/{cfg.epochs} loss={last_loss:.4f}", flush=True)
 
@@ -191,6 +210,13 @@ def train_and_evaluate(
 
     if is_identification:
         # Verification EER from penultimate embeddings on the test partition.
-        result.eer = M.verification_eer(embeddings, targets, seed=seed)
+        # Keep the underlying pair scores too: an EER is a single point on a
+        # DET curve, and the curve is what a verification result is normally
+        # reported with. Recomputing it later would need the embeddings, which
+        # are not persisted.
+        scores, labels = M.verification_pairs(embeddings, targets, seed=seed)
+        result.eer = M.equal_error_rate(scores, labels)[0]
+        result.verification_scores = scores
+        result.verification_labels = labels
 
     return result

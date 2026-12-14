@@ -120,6 +120,8 @@ class SplitCfg:
     test_reps: tuple = (5,)
     n_test_signs: int = 13
     n_val_signs: int = 6
+    #: k-fold over signs for the signer-ID split (1 = single partition).
+    n_sign_folds: int = 1
     #: Use only the first fold (fast iteration / smoke tests).
     first_fold_only: bool = False
 
@@ -133,7 +135,9 @@ class SplitCfg:
                 "test_reps": tuple(self.test_reps),
             }
         if self.kind == "signer_id_held_out_signs":
-            return {"n_test_signs": self.n_test_signs, "n_val_signs": self.n_val_signs}
+            return {"n_test_signs": self.n_test_signs,
+                    "n_val_signs": self.n_val_signs,
+                    "n_folds": self.n_sign_folds}
         raise ConfigError(f"unknown split kind {self.kind!r}")
 
 

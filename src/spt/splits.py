@@ -148,36 +148,65 @@ def signer_id_held_out_signs(
     *,
     n_test_signs: int = 13,
     n_val_signs: int = 6,
+    n_folds: int = 1,
     seed: int = 0,
 ) -> list[Split]:
-    """Signer identification with a disjoint held-out set of signs."""
+    """Signer identification with a disjoint held-out set of signs.
+
+    `n_folds > 1` partitions the signs into k disjoint test folds, so every
+    sign is held out exactly once. This matters for more than coverage: with a
+    single split, three seeds give three paired observations, and a two-sided
+    sign-flip permutation test over three pairs has a p-value floor of ~0.25 --
+    it cannot return a significant result for any effect size. k folds x s seeds
+    gives k*s paired runs and makes the comparison testable at all.
+    """
     signs = np.array(sorted(df["sign_id"].unique()))
-    if n_test_signs + n_val_signs >= len(signs):
-        raise ValueError("test+val signs would leave no training signs")
+    if n_folds < 1:
+        raise ValueError(f"n_folds must be >= 1, got {n_folds}")
+    if n_folds > len(signs):
+        raise ValueError(f"n_folds {n_folds} exceeds the {len(signs)} available signs")
 
     rng = np.random.default_rng(seed)
     shuffled = signs.copy()
     rng.shuffle(shuffled)
-    test_signs = shuffled[:n_test_signs]
-    val_signs = shuffled[n_test_signs: n_test_signs + n_val_signs]
-    train_signs = shuffled[n_test_signs + n_val_signs:]
 
-    return [
-        Split(
-            name="signer_id_held_out_signs",
-            target="signer_id",
-            train=np.where(df["sign_id"].isin(train_signs))[0],
-            val=np.where(df["sign_id"].isin(val_signs))[0],
-            test=np.where(df["sign_id"].isin(test_signs))[0],
-            holdout_desc=f"{n_test_signs} unseen signs",
-            meta={
-                "train_signs": sorted(int(s) for s in train_signs),
-                "val_signs": sorted(int(s) for s in val_signs),
-                "test_signs": sorted(int(s) for s in test_signs),
-                "seed": seed,
-            },
+    if n_folds == 1:
+        if n_test_signs + n_val_signs >= len(signs):
+            raise ValueError("test+val signs would leave no training signs")
+        folds = [shuffled[:n_test_signs]]
+    else:
+        folds = np.array_split(shuffled, n_folds)
+
+    splits: list[Split] = []
+    for k, test_signs in enumerate(folds):
+        remaining = np.array([s for s in shuffled if s not in set(test_signs)])
+        n_val = min(n_val_signs, max(0, len(remaining) - 1))
+        val_signs = remaining[:n_val]
+        train_signs = remaining[n_val:]
+        if len(train_signs) == 0:
+            raise ValueError("no training signs left after test/val allocation")
+
+        name = ("signer_id_held_out_signs" if n_folds == 1
+                else f"signer_id_held_out_signs_fold{k + 1}")
+        splits.append(
+            Split(
+                name=name,
+                target="signer_id",
+                train=np.where(df["sign_id"].isin(train_signs))[0],
+                val=np.where(df["sign_id"].isin(val_signs))[0],
+                test=np.where(df["sign_id"].isin(test_signs))[0],
+                holdout_desc=f"{len(test_signs)} unseen signs",
+                meta={
+                    "fold": k + 1,
+                    "n_folds": n_folds,
+                    "train_signs": sorted(int(s) for s in train_signs),
+                    "val_signs": sorted(int(s) for s in val_signs),
+                    "test_signs": sorted(int(s) for s in test_signs),
+                    "seed": seed,
+                },
+            )
         )
-    ]
+    return splits
 
 
 BUILDERS = {
@@ -245,7 +274,7 @@ def assert_no_leakage(df: pd.DataFrame, split: Split) -> None:
         _assert_disjoint_on(df, split, "signer_id")
     elif split.name == "held_out_repetitions":
         _assert_disjoint_on(df, split, "repetition")
-    elif split.name == "signer_id_held_out_signs":
+    elif split.name.startswith("signer_id_held_out_signs"):
         # Signs must be disjoint; signers must NOT be (all signers in training).
         _assert_disjoint_on(df, split, "sign_id")
         train_signers = set(df.iloc[split.train]["signer_id"].unique())

@@ -69,6 +69,87 @@ def _style_axes(ax, *, xlabel: str, ylabel: str, title: str = "", subtitle: str 
                 color=INK_2, fontsize=9.5, va="bottom")
 
 
+def save_figure(fig, out: Path, formats: tuple[str, ...] = ("png", "pdf", "svg")) -> None:
+    """Write each figure in every requested format.
+
+    PDF and SVG are not optional extras: journals and conferences reject raster
+    figures for line art, and a 200-dpi PNG cannot be rescaled for a two-column
+    layout without visible artefacts. PNG is kept for the dashboard and README.
+    """
+    for fmt in formats:
+        path = out.with_suffix(f".{fmt}")
+        fig.savefig(path, dpi=200 if fmt == "png" else None,
+                    facecolor=SURFACE, bbox_inches="tight", format=fmt)
+    print(f"  wrote {out.stem}.{{{','.join(formats)}}}")
+
+
+def det_curve(results_dir: Path, agg: pd.DataFrame, model: str, out: Path) -> None:
+    """Detection error trade-off curve for signer verification.
+
+    An EER is one point on this curve. Verification results are normally
+    reported as the curve, because two systems with the same EER can behave
+    very differently at the low-false-accept end that actually matters.
+    """
+    verif_dir = Path(results_dir) / "verification"
+    files = sorted(verif_dir.glob(f"*__{model}__*.npz")) if verif_dir.exists() else []
+    if not files:
+        return
+
+    # Group the pair scores by subset, pooling folds and seeds.
+    from collections import defaultdict
+
+    pooled: dict[str, list] = defaultdict(list)
+    for f in files:
+        subset = f.stem.split("__")[0]
+        with np.load(f) as z:
+            pooled[subset].append((z["scores"], z["labels"]))
+    if not pooled:
+        return
+
+    points = {s: int(agg[agg.subset == s].n_points.iloc[0])
+              for s in pooled if (agg.subset == s).any()}
+    order = sorted(points, key=lambda s: points[s])
+    # Show a readable spread rather than all 15 overlapping curves.
+    show = [order[0], order[len(order) // 3], order[2 * len(order) // 3], order[-1]]
+    show = list(dict.fromkeys(show))
+    colors = [BLUE, AQUA, ORANGE, INK_2]
+
+    fig, ax = plt.subplots(figsize=(7.4, 6.4), facecolor=SURFACE)
+    for color, subset in zip(colors, show):
+        scores = np.concatenate([s for s, _ in pooled[subset]])
+        labels = np.concatenate([l for _, l in pooled[subset]])
+        order_idx = np.argsort(-scores, kind="mergesort")
+        labels = labels[order_idx]
+        n_gen, n_imp = labels.sum(), (1 - labels).sum()
+        if not n_gen or not n_imp:
+            continue
+        tp = np.concatenate([[0], np.cumsum(labels)])
+        fp = np.concatenate([[0], np.cumsum(1 - labels)])
+        far, frr = fp / n_imp, 1.0 - tp / n_gen
+        ax.plot(far * 100, frr * 100, color=color, linewidth=2,
+                label=f"{subset} ({points[subset]} pts)")
+
+    ax.plot([0, 100], [0, 100], color=INK_MUTED, linewidth=1,
+            linestyle=(0, (4, 3)), zorder=1)
+    ax.text(62, 40, "equal error rate", color=INK_MUTED, fontsize=8, rotation=-45)
+    ax.set_xscale("log")
+    ax.set_xlim(0.05, 100)
+    ax.set_ylim(0, 100)
+    _style_axes(
+        ax,
+        xlabel="False accept rate (%) — log scale",
+        ylabel="False reject rate (%)",
+        title="Signer verification: detection error trade-off",
+        subtitle=f"LSA64, {model}. Curves nearer the origin identify people more reliably.",
+    )
+    leg = ax.legend(loc="upper right", frameon=False, fontsize=9)
+    for t in leg.get_texts():
+        t.set_color(INK_2)
+    fig.tight_layout()
+    save_figure(fig, out)
+    plt.close(fig)
+
+
 def _chance_line(ax, y: float, label: str):
     ax.axhline(y, color=INK_MUTED, linewidth=1.0, linestyle=(0, (4, 3)), zorder=1)
     ax.text(ax.get_xlim()[1], y, f" {label}", color=INK_MUTED, fontsize=8,
@@ -150,9 +231,8 @@ def main_curve(agg: pd.DataFrame, model: str, out: Path) -> None:
         t.set_color(INK_2)
 
     fig.tight_layout()
-    fig.savefig(out, dpi=200, facecolor=SURFACE, bbox_inches="tight")
+    save_figure(fig, out)
     plt.close(fig)
-    print(f"  wrote {out.name}")
 
 
 def frontier(agg: pd.DataFrame, model: str, out: Path) -> None:
@@ -206,9 +286,8 @@ def frontier(agg: pd.DataFrame, model: str, out: Path) -> None:
         subtitle=f"LSA64, {model}. Upper-left is better: recognises the sign, not the signer.",
     )
     fig.tight_layout()
-    fig.savefig(out, dpi=200, facecolor=SURFACE, bbox_inches="tight")
+    save_figure(fig, out)
     plt.close(fig)
-    print(f"  wrote {out.name}")
 
 
 def eer_plot(agg: pd.DataFrame, model: str, out: Path) -> None:
@@ -242,9 +321,8 @@ def eer_plot(agg: pd.DataFrame, model: str, out: Path) -> None:
         subtitle=f"LSA64, {model}. Higher EER means identity is harder to verify, so more private.",
     )
     fig.tight_layout()
-    fig.savefig(out, dpi=200, facecolor=SURFACE, bbox_inches="tight")
+    save_figure(fig, out)
     plt.close(fig)
-    print(f"  wrote {out.name}")
 
 
 def main() -> int:
@@ -266,9 +344,10 @@ def main() -> int:
     for model in sorted(agg.model.unique()):
         suffix = f"_{model}" if len(agg.model.unique()) > 1 else ""
         print(f"[plot] {model}")
-        main_curve(agg, model, fig_dir / f"tradeoff_curve{suffix}.png")
-        frontier(agg, model, fig_dir / f"tradeoff_frontier{suffix}.png")
-        eer_plot(agg, model, fig_dir / f"eer_vs_points{suffix}.png")
+        main_curve(agg, model, fig_dir / f"tradeoff_curve{suffix}")
+        frontier(agg, model, fig_dir / f"tradeoff_frontier{suffix}")
+        eer_plot(agg, model, fig_dir / f"eer_vs_points{suffix}")
+        det_curve(results_dir, agg, model, fig_dir / f"det_curve{suffix}")
 
     print(f"\n[ok] figures in {fig_dir}")
     return 0

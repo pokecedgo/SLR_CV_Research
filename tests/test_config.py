@@ -111,8 +111,10 @@ def test_split_kwargs_per_kind():
     k = SplitCfg(kind="held_out_repetitions").builder_kwargs()
     assert k["train_reps"] == (1, 2, 3) and k["test_reps"] == (5,)
     assert SplitCfg(kind="signer_id_held_out_signs").builder_kwargs() == {
-        "n_test_signs": 13, "n_val_signs": 6
+        "n_test_signs": 13, "n_val_signs": 6, "n_folds": 1
     }
+    assert SplitCfg(kind="signer_id_held_out_signs",
+                    n_sign_folds=5).builder_kwargs()["n_folds"] == 5
 
 
 def test_split_kwargs_unknown_kind():

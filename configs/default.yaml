@@ -77,6 +77,11 @@ splits:
   - kind: signer_id_held_out_signs  # signer identification, unseen signs
     n_test_signs: 13
     n_val_signs: 6
+    # 5-fold over SIGNS. Not for coverage -- for statistical power. A single
+    # partition x 3 seeds gives 3 paired runs, and a two-sided sign-flip
+    # permutation test over 3 pairs has a p floor of ~0.25, so it cannot return
+    # a significant result for any effect size. 5 folds x 3 seeds = 15 pairs.
+    n_sign_folds: 5
 
 models:
   - name: bigru                   # fast sequence model; the main trade-off curve
