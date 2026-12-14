@@ -15,6 +15,13 @@ from __future__ import annotations
 
 import numpy as np
 
+__all__ = [
+    "accuracy", "top_k_accuracy", "macro_f1", "confusion_matrix",
+    "equal_error_rate", "verification_pairs", "verification_eer",
+    "summarize", "chance_level",
+]
+
+#: Floor for vector norms, so a zero-length embedding cannot divide by zero.
 EPS = 1e-12
 
 
