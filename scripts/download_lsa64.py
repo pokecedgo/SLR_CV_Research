@@ -166,6 +166,7 @@ def main() -> int:
     ap.add_argument("--keep-zip", action="store_true",
                     help="keep the archive after extraction (default: delete to save disk)")
     ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--version", action="version", version=f"spt {__spt_version__}")
     args = ap.parse_args()
 
     dest = (REPO_ROOT / args.dest).resolve() if not Path(args.dest).is_absolute() else Path(args.dest)

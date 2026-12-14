@@ -26,6 +26,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
+from spt import __version__ as __spt_version__  # noqa: E402
+
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
@@ -57,6 +59,7 @@ def summarise(df: pd.DataFrame) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dir", default="results/ablations")
+    ap.add_argument("--version", action="version", version=f"spt {__spt_version__}")
     args = ap.parse_args()
 
     abl_dir = REPO_ROOT / args.dir

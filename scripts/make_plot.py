@@ -25,6 +25,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
+from spt import __version__ as __spt_version__  # noqa: E402
+
 import matplotlib  # noqa: E402
 
 matplotlib.use("Agg")
@@ -328,6 +330,7 @@ def eer_plot(agg: pd.DataFrame, model: str, out: Path) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="configs/default.yaml")
+    ap.add_argument("--version", action="version", version=f"spt {__spt_version__}")
     args = ap.parse_args()
 
     cfg = load_config(args.config)

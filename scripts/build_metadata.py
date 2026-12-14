@@ -18,6 +18,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
+from spt import __version__ as __spt_version__  # noqa: E402
+
 import pandas as pd  # noqa: E402
 
 from spt.config import load_config  # noqa: E402
@@ -30,6 +32,7 @@ def main() -> int:
     ap.add_argument("--out", default=None, help="override metadata CSV path")
     ap.add_argument("--non-strict", action="store_true",
                     help="warn instead of failing on inventory problems")
+    ap.add_argument("--version", action="version", version=f"spt {__spt_version__}")
     args = ap.parse_args()
 
     cfg = load_config(args.config)
