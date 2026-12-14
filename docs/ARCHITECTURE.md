@@ -32,3 +32,14 @@ subset's indices assume it. Reordering silently corrupts all of them.
 **Missing landmarks are NaN with `mask=False`, never 0.0.** After normalisation
 zero *is* the shoulder midpoint, so zero-filling teaches a model that an
 undetected hand rests at the body centre.
+
+## Where to add things
+
+| You want to | Touch |
+|---|---|
+| add a corpus | `datasets/`, then register it |
+| add a keypoint subset | `configs/subsets.yaml` only |
+| add a model | `models/`, then register it |
+| add a split protocol | `splits.py` + a leakage assertion + a test |
+| add a metric | `metrics.py`, then surface it in `runner.RESULT_COLUMNS` |
+| change preprocessing | `features.py`, and add an ablation config |
