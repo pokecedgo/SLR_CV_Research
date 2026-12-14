@@ -24,6 +24,8 @@ from . import features, layout
 from .extract import load_clip, npz_path
 from .subsets import Subset
 
+__all__ = ["ClipCache", "build_cache", "subset_tensor", "ArrayDataset", "make_label_encoder"]
+
 
 @dataclass
 class ClipCache:
