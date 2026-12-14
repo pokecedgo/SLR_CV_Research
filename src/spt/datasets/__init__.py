@@ -10,8 +10,9 @@ import csv
 from pathlib import Path
 
 from .base import DatasetAdapter, DatasetError, VideoRecord
+from .asl_citizen import ASLCitizenAdapter
 from .lsa64 import LSA64Adapter
-from .stubs import ASLCitizenAdapter, DGSCorpusAdapter, WLASLAdapter
+from .stubs import DGSCorpusAdapter, WLASLAdapter
 
 REGISTRY: dict[str, type[DatasetAdapter]] = {
     "lsa64": LSA64Adapter,

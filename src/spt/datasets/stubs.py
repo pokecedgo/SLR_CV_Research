@@ -1,4 +1,6 @@
-"""Adapters for corpora not yet downloaded: WLASL, ASL Citizen, DGS Corpus.
+"""Adapters for corpora not yet downloaded: WLASL and the DGS Corpus.
+
+ASL Citizen has graduated out of this file -- see asl_citizen.py.
 
 These are deliberately unimplemented-but-wired: the registry knows them, the
 config can name them, and each documents exactly what its `discover()` must do
@@ -14,13 +16,6 @@ WLASL
     gloss, so the "22 signers" figure refers to a filtered subset -- you must
     filter to signers with enough coverage before a leave-signers-out split is
     meaningful. Clips also need cropping to the given frame range and bbox.
-
-ASL Citizen
-    Ships train/val/test CSVs with a Participant ID column. Its official splits
-    are already signer-disjoint, which makes it a good external check on the
-    sign-recognition numbers -- but for signer identification you must build
-    your own splits, because the official ones put each signer in exactly one
-    partition (so signer ID would be unlearnable by construction).
 
 DGS Corpus
     Continuous, not isolated, signing with multi-tier ELAN/iLex annotation.
@@ -67,19 +62,6 @@ class WLASLAdapter(_Unimplemented):
     n_signers = None
     n_repetitions = None
 
-
-class ASLCitizenAdapter(_Unimplemented):
-    name = "asl_citizen"
-    doc_url = "https://www.microsoft.com/en-us/research/project/asl-citizen/"
-    next_steps = (
-        "read the shipped train/val/test CSVs; use the Participant ID column as "
-        "signer_id and Gloss as sign_id; keep the official signer-disjoint "
-        "splits for sign recognition, but build custom splits for signer ID "
-        "because the official ones place each signer in exactly one partition"
-    )
-    n_signs = None
-    n_signers = None
-    n_repetitions = None
 
 
 class DGSCorpusAdapter(_Unimplemented):
