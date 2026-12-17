@@ -253,3 +253,44 @@ def test_label_encoder_handles_non_contiguous_ids():
     mapping, enc = make_label_encoder(np.array([7, 7, 42, 3]))
     assert sorted(mapping) == [3, 7, 42]
     assert enc.tolist() == [1, 1, 2, 0]
+
+
+def test_subset_observed_marks_points_seen_at_least_once(mini_corpus):
+    from spt.data import subset_observed
+
+    root, df = mini_corpus
+    cfg = make_cfg(root, ["hands_only"], [], [])
+    cache = build_cache(cfg, df, verbose=False)
+    subsets = dict(load_subsets())
+    obs = subset_observed(cache, subsets["hands_only"])
+    assert obs.shape == (len(df), subsets["hands_only"].n_points)
+    assert obs.all()  # the synthetic corpus observes every point
+
+
+def test_grid_runs_with_standardized_inputs(mini_corpus, monkeypatch):
+    import spt.runner as runner
+    from spt.features import Standardizer
+
+    fitted = []
+
+    class Spy(Standardizer):
+        @classmethod
+        def fit(cls, x, observed):
+            fitted.append(len(x))
+            return Standardizer.fit.__func__(cls, x, observed)
+
+    monkeypatch.setattr(runner, "Standardizer", Spy)
+    root, df = mini_corpus
+    cfg = make_cfg(
+        root, ["hands_only"],
+        [SplitCfg(kind="signer_id_held_out_signs", n_test_signs=1, n_val_signs=1)],
+        [ModelCfg(name="bigru", hidden=24, layers=1, dropout=0.1)],
+    )
+    cfg.features.normalize = False
+    cfg.features.standardize = True
+    results = run_grid(cfg, verbose=False)
+    assert len(results) == 1
+    assert results.accuracy.between(0, 1).all()
+    assert np.isfinite(results.final_train_loss).all()
+    # Fitted once, on the training clips alone.
+    assert fitted == [int(results.n_train.iloc[0])]

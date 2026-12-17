@@ -157,6 +157,24 @@ def subset_tensor(
     return np.ascontiguousarray(out, dtype=np.float32)
 
 
+def subset_observed(cache: ClipCache, subset: Subset) -> np.ndarray:
+    """(N, P): whether each subset point was observed at least once per clip.
+
+    Points never observed were filled with 0.0 by the imputer; this is what
+    lets the standardizer exclude them from its fit. The derived chest
+    midpoint is observed when both shoulders are.
+    """
+    idx = np.asarray(subset.indices, dtype=int)
+    seen = cache.mask[:, :, idx].any(axis=1)
+    for name in subset.derived:
+        if name != "chest_midpoint":
+            raise ValueError(f"unsupported derived point {name!r}")
+        li, ri = layout.LEFT_SHOULDER, layout.RIGHT_SHOULDER
+        both = (cache.mask[:, :, li] & cache.mask[:, :, ri]).any(axis=1)
+        seen = np.concatenate([seen, both[:, None]], axis=1)
+    return seen
+
+
 class ArrayDataset:
     """Minimal torch Dataset over in-memory arrays.
 

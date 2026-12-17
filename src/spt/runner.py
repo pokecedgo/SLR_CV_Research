@@ -11,7 +11,8 @@ import numpy as np
 import pandas as pd
 
 from . import metrics as M
-from .data import build_cache, make_label_encoder, subset_tensor
+from .data import build_cache, make_label_encoder, subset_observed, subset_tensor
+from .features import Standardizer
 from .models import build_model
 from .splits import build_splits
 from .subsets import load_subsets
@@ -87,6 +88,7 @@ def run_grid(cfg, *, verbose: bool = True, progress_path: Path | None = None) ->
     for subset in subsets:
         x_all = subset_tensor(cache, subset, use_velocity=cfg.features.use_velocity)
         n_channels = x_all.shape[3]
+        observed = subset_observed(cache, subset) if cfg.features.standardize else None
 
         for split_kind, split in split_plan:
             target_values = df[split.target].to_numpy()
@@ -97,6 +99,13 @@ def run_grid(cfg, *, verbose: bool = True, progress_path: Path | None = None) ->
             x_tr, y_tr = x_all[split.train], encoded[split.train]
             x_va, y_va = x_all[split.val], encoded[split.val]
             x_te, y_te = x_all[split.test], encoded[split.test]
+            if observed is not None:
+                # Fitted per split on training clips only: validation and
+                # test statistics must never shape the inputs.
+                std = Standardizer.fit(x_tr, observed[split.train])
+                x_tr = std.transform(x_tr, observed[split.train])
+                x_va = std.transform(x_va, observed[split.val])
+                x_te = std.transform(x_te, observed[split.test])
 
             for model_cfg in cfg.model_cfgs:
                 for seed in cfg.seeds:
