@@ -76,3 +76,13 @@ def test_shapes_are_checked():
     x, obs = _data()
     with pytest.raises(ValueError):
         Standardizer.fit(x, obs[:, :2])
+
+
+def test_config_accepts_standardize_and_defaults_it_off(tmp_path):
+    """Off by default, so every existing grid reproduces unchanged."""
+    from spt.config import FeaturesCfg, load_config
+
+    assert FeaturesCfg().standardize is False
+    p = tmp_path / "c.yaml"
+    p.write_text("seeds: [0]\nfeatures:\n  normalize: false\n  standardize: true\n")
+    assert load_config(p).features.standardize is True

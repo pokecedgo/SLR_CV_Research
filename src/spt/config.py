@@ -108,6 +108,11 @@ class FeaturesCfg:
     impute: bool = True
     #: Append per-frame deltas to the coordinate channels.
     use_velocity: bool = True
+    #: Z-score each (point, channel) with statistics from the training split
+    #: only (spt.features.Standardizer). Off by default so existing grids
+    #: reproduce. Used by the standardized normalization ablation, where
+    #: turning normalization off must not also change the input scale.
+    standardize: bool = False
 
 
 @dataclass
