@@ -1,0 +1,17 @@
+{
+  "config_file": "configs/ablation_novel.yaml",
+  "tag": "ablation-no-velocity",
+  "git_commit": "19f9c62c86acc5b83b7a3c06b00bba767e85aa33",
+  "elapsed_minutes": 9.05,
+  "n_runs": 40,
+  "seeds": [
+    0,
+    1
+  ],
+  "platform": "macOS-26.5.1-arm64-arm-64bit",
+  "python": "3.11.16",
+  "torch": "2.15.0",
+  "numpy": "1.26.4",
+  "mediapipe": "0.10.21",
+  "device": "mps"
+}
