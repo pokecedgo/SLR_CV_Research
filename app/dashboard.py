@@ -85,6 +85,13 @@ CSS = f"""
   .keep {{ color: {SIGNAL}; }}
   .leak {{ color: {RISK}; }}
   .quiet {{ color: {INK_SOFT}; font-size: .86rem; line-height: 1.5; }}
+  .build-badge {{
+      position: fixed; right: .9rem; bottom: .7rem; z-index: 1000;
+      font-size: .74rem; color: {INK_SOFT}; background: {CANVAS};
+      border: 1px solid {RULE}; border-radius: 3px; padding: .22rem .55rem;
+      font-variant-numeric: tabular-nums; pointer-events: none;
+  }}
+  .build-badge.stale {{ color: {RISK}; border-color: {RISK}; font-weight: 600; }}
   .pending {{
       display: inline-block; font-size: .76rem; color: {INK_SOFT};
       border: 1px solid {RULE}; border-radius: 2px;
@@ -503,6 +510,7 @@ def tab_tradeoff(results_dir):
 
 def tab_attacker(results_dir):
     """Worst-case attacker: the number a privacy claim must actually be based on."""
+    st.markdown("#### How exposed is the signer?")
     st.markdown(explain.ATTACKER_EXPLAINER)
     res = get_results(str(results_dir), results_fingerprint(results_dir))
     if res is None:
@@ -609,6 +617,7 @@ def tab_emails():
 
     from spt import progress_emails as pe
 
+    st.markdown("#### Weekly progress emails to your professor")
     mails = pe.load_all()
     if not mails:
         st.info("No drafts yet in `drafts/emails/`.")
@@ -709,6 +718,7 @@ def tab_emails():
 
 
 def tab_confusion(results_dir):
+    st.markdown("#### Which signs get mistaken for each other")
     st.markdown(explain.TAB_HELP["confusion"])
     conf_dir = Path(results_dir) / "confusion"
     files = sorted(conf_dir.glob("*.npy")) if conf_dir.exists() else []
@@ -812,8 +822,26 @@ def render_gif(coords, mask, keep, show_bones, bounds, fps) -> bytes:
 
 
 # --------------------------------------------------------------------------
+def render_version_badge() -> None:
+    """Bottom-right corner: which build of the code this page is running.
+
+    Streamlit re-runs this script on every interaction but keeps `spt` as it
+    was imported at start-up, so a dashboard left running shows old code
+    after an update. The badge turns orange and says so when that happens.
+    """
+    import html
+
+    from spt.buildinfo import build_info
+
+    info = build_info()
+    cls = "build-badge stale" if info.stale else "build-badge"
+    st.markdown(f'<div class="{cls}">{html.escape(info.label())}</div>',
+                unsafe_allow_html=True)
+
+
 def main() -> None:
     st.markdown(CSS, unsafe_allow_html=True)
+    render_version_badge()
 
     cfg_files = sorted(p.name for p in (REPO_ROOT / "configs").glob("*.yaml")
                        if p.name not in {"subsets.yaml", "face_regions.yaml"})
@@ -839,25 +867,43 @@ def main() -> None:
         primary = "bigru" if "bigru" in set(res.model) else sorted(res.model)[0]
         head = explain.compute_headline(aggregate(res), model=primary)
 
-    render_header(head, subsets, n_runs)
-    render_number_guide()
+    # A navigation bar across the top, one page per section. These used to be
+    # st.tabs below the headline, which hid them twice over: a reader had to
+    # scroll past the whole header to find them, and Streamlit scrolls tabs
+    # that overflow the width without any affordance, so the last one
+    # (the progress emails) was easy to never see at all.
+    def overview():
+        render_header(head, subsets, n_runs)
+        render_number_guide()
 
-    t1, t2, t3, t4, t5, t6 = st.tabs(
-        ["Watch a signer", "The trade-off", "How exposed is the signer?",
-         "All results", "Which signs get confused", "Progress emails"])
-    with t1:
+    def watch():
         tab_watch(cfg, subsets, kp_dir, meta_csv)
-    with t2:
+
+    def tradeoff():
         tab_tradeoff(results_dir)
-    with t3:
+
+    def exposure():
         tab_attacker(results_dir)
-    with t4:
+
+    def results():
         tab_results(results_dir)
-    with t5:
+
+    def confusions():
         tab_confusion(results_dir)
-    with t6:
+
+    def emails():
         tab_emails()
 
+    pages = [
+        st.Page(overview, title="Overview", url_path="overview", default=True),
+        st.Page(watch, title="Watch a signer", url_path="watch"),
+        st.Page(tradeoff, title="Trade-off", url_path="tradeoff"),
+        st.Page(exposure, title="Signer exposure", url_path="exposure"),
+        st.Page(results, title="All results", url_path="results"),
+        st.Page(confusions, title="Confusions", url_path="confusions"),
+        st.Page(emails, title="Progress emails", url_path="emails"),
+    ]
+    st.navigation(pages, position="top").run()
 
 if __name__ == "__main__":
     main()

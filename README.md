@@ -244,14 +244,25 @@ charts manufacture or conceal a crossover, and the crossover is the finding.
 make dashboard        # http://localhost:8501
 ```
 
-Local files only — no login, no hosting, no network calls. Four tabs:
+Local files only — no login, no hosting, no network calls. A navigation bar
+across the top has one page per section:
 
-* **Skeleton** — pick a clip and a subset, scrub frame by frame or render an
-  animation showing *only* that subset's points. This is the fastest way to see
-  what a 42-point or 2-point representation actually retains.
-* **Results** — the full table, filterable, downloadable.
+* **Overview** — the headline answer and how to read the numbers.
+* **Watch a signer** — pick a clip and a subset, scrub frame by frame or render
+  an animation showing *only* that subset's points. This is the fastest way to
+  see what a 42-point or 2-point representation actually retains.
 * **Trade-off** — the main figure, rebuilt live.
-* **Confusion** — per-run confusion matrices.
+* **Signer exposure** — the worst-case attacker per subset: the number a privacy
+  claim must be based on.
+* **All results** — the full table, filterable, downloadable.
+* **Confusions** — per-run confusion matrices.
+* **Progress emails** — the weekly drafts in `drafts/emails/`. Nothing is sent
+  from here.
+
+The bottom-right corner shows the version of the code the page is running. It
+turns orange when the code on disk is newer: Streamlit keeps the `spt` package
+it imported at start-up, so a dashboard left running needs a restart to pick up
+changes.
 
 ---
 
