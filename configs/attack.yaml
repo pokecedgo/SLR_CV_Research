@@ -76,6 +76,10 @@ models:
     dropout: 0.2
     n_heads: 8
   - name: bigru
+    # A different model from the main grid's BiGRU, so it needs its own id:
+    # without a label its runs average into the main grid's "bigru" rows and
+    # its per-run files overwrite the signer-folds grid's (seed 0, folds 1-3).
+    label: bigru_large
     hidden: 384        # main grid used 160
     layers: 3          # main grid used 2
     dropout: 0.2

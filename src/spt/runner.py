@@ -101,7 +101,7 @@ def run_grid(cfg, *, verbose: bool = True, progress_path: Path | None = None) ->
             for model_cfg in cfg.model_cfgs:
                 for seed in cfg.seeds:
                     done += 1
-                    label = (f"{subset.name}/{split.name}/{model_cfg.name}/s{seed}")
+                    label = (f"{subset.name}/{split.name}/{model_cfg.id}/s{seed}")
                     if verbose:
                         elapsed = time.time() - t_start
                         eta = (elapsed / done * (total - done)) / 60 if done else 0
@@ -131,7 +131,7 @@ def run_grid(cfg, *, verbose: bool = True, progress_path: Path | None = None) ->
                     )
 
                     stem = (f"{subset.name}__{split.name}__"
-                            f"{model_cfg.name}__s{seed}")
+                            f"{model_cfg.id}__s{seed}")
                     if res.confusion is not None:
                         np.save(conf_dir / f"{stem}.npy", res.confusion)
 
@@ -154,7 +154,7 @@ def run_grid(cfg, *, verbose: bool = True, progress_path: Path | None = None) ->
                         "holdout": split.holdout_desc,
                         "target": split.target,
                         "task": _task_of(split.target),
-                        "model": model_cfg.name,
+                        "model": model_cfg.id,
                         "seed": seed,
                         "accuracy": res.accuracy,
                         "macro_f1": res.macro_f1,
@@ -216,9 +216,54 @@ def load_all_results(results_dir: Path) -> pd.DataFrame:
     if not frames:
         raise FileNotFoundError(f"results files in {results_dir} are all empty")
     out = pd.concat(frames, ignore_index=True)
+    _check_one_architecture_per_model(out)
     # A model+subset+split+seed should appear once; keep the last written.
     key = ["subset", "split_name", "model", "seed", "tag"]
     return out.drop_duplicates(subset=key, keep="last").reset_index(drop=True)
+
+
+def _check_one_architecture_per_model(results: pd.DataFrame) -> None:
+    """Refuse to merge two different architectures that share a model id.
+
+    Grids are merged by model id, which is right when one grid extends another
+    with more folds of the same model and silently wrong when it trains a
+    differently sized one under the same name. The parameter count is
+    recorded for every run and, for a fixed subset and head size, differs
+    whenever the architecture does -- so it is the check.
+    """
+    if "n_parameters" not in results:
+        return
+    key = ["model", "subset", "n_classes"]
+    counts = results.dropna(subset=["n_parameters"]).groupby(key).n_parameters.nunique()
+    clashes = counts[counts > 1]
+    if clashes.empty:
+        return
+    model, subset, _ = clashes.index[0]
+    tags = sorted(results[(results.model == model) & (results.subset == subset)]
+                  .tag.astype(str).unique())
+    raise ValueError(
+        f"model {model!r} has {int(clashes.iloc[0])} different parameter counts "
+        f"on subset {subset!r} across grids {tags}: these are different "
+        f"architectures and would be averaged together. Give the variant a "
+        f"distinct `label` in its config ({len(clashes)} clash(es) in total)."
+    )
+
+
+def run_info_path(results_dir: Path, results_name: str) -> Path:
+    """Where a grid records its provenance: one file per results file.
+
+    A single shared `run_info.json` was overwritten by whichever grid ran
+    last, so the report header described the wrong grid.
+    """
+    return Path(results_dir) / f"run_info_{Path(results_name).stem}.json"
+
+
+def load_run_infos(results_dir: Path) -> list[dict]:
+    """Provenance of every grid in a results directory, oldest file first."""
+    import json
+
+    paths = sorted(Path(results_dir).glob("run_info_*.json"))
+    return [json.loads(p.read_text()) | {"_file": p.name} for p in paths]
 
 
 def aggregate(results: pd.DataFrame) -> pd.DataFrame:
