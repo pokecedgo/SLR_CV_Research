@@ -28,7 +28,7 @@ import numpy as np
 from . import layout
 from .subsets import Subset
 
-__all__ = ["normalize", "shoulder_frame", "chest_midpoint", "select_subset", "impute_linear", "resample_time", "resample_mask", "motion_energy", "trim_idle", "NormalizationReport"]
+__all__ = ["normalize", "shoulder_frame", "chest_midpoint", "select_subset", "impute_linear", "resample_time", "resample_mask", "motion_energy", "trim_idle", "NormalizationReport", "Standardizer"]
 
 
 @dataclass
@@ -258,3 +258,53 @@ def trim_idle(
     if end - start < 4:  # never trim to nothing
         return 0, T
     return start, end
+
+
+@dataclass
+class Standardizer:
+    """Per-(point, channel) z-scoring with statistics from training clips only.
+
+    One affine map shared by every clip, so it changes the input *scale* --
+    what an optimiser sees -- without removing any difference between clips.
+    That is what lets the normalization ablation turn shoulder normalization
+    off without also turning the inputs into ~5x smaller image coordinates.
+
+    Landmarks never observed in a clip are excluded from the fit (the imputer
+    stores them as 0.0, which in raw image space is the top-left corner) and
+    are mapped to 0 -- the training mean -- so "missing" is a neutral value
+    whether or not shoulder normalization ran.
+
+    `observed` is (N, P): whether point p was seen at least once in clip n.
+    """
+
+    mean: np.ndarray          # (P, C)
+    std: np.ndarray           # (P, C)
+
+    @staticmethod
+    def _check(x: np.ndarray, observed: np.ndarray) -> None:
+        if x.ndim != 4 or observed.shape != (x.shape[0], x.shape[2]):
+            raise ValueError(
+                f"expected x (N, T, P, C) and observed (N, P); "
+                f"got {x.shape} and {observed.shape}"
+            )
+
+    @classmethod
+    def fit(cls, x: np.ndarray, observed: np.ndarray) -> "Standardizer":
+        cls._check(x, observed)
+        w = np.broadcast_to(observed[:, None, :, None], x.shape).astype(np.float64)
+        n = w.sum(axis=(0, 1))
+        safe_n = np.maximum(n, 1.0)
+        mean = (x * w).sum(axis=(0, 1)) / safe_n
+        var = (((x - mean) ** 2) * w).sum(axis=(0, 1)) / safe_n
+        std = np.sqrt(var)
+        # A point never observed in training, or a constant channel, carries
+        # no scale to learn: leave it unscaled rather than divide by ~0.
+        std = np.where((std > 1e-8) & (n > 0), std, 1.0)
+        mean = np.where(n > 0, mean, 0.0)
+        return cls(mean.astype(np.float32), std.astype(np.float32))
+
+    def transform(self, x: np.ndarray, observed: np.ndarray) -> np.ndarray:
+        self._check(x, observed)
+        z = (x - self.mean) / self.std
+        z = np.where(observed[:, None, :, None], z, 0.0)
+        return np.ascontiguousarray(z, dtype=np.float32)
