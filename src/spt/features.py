@@ -159,8 +159,12 @@ def impute_linear(coords: np.ndarray, mask: np.ndarray) -> np.ndarray:
 
     Leading/trailing gaps are edge-held. Landmarks never observed in the whole
     clip are filled with 0.0 -- which, post-normalization, is the shoulder
-    midpoint, i.e. a neutral body-centre guess. The mask still records that
-    these were never seen, so a model can learn to discount them.
+    midpoint, i.e. a neutral body-centre guess. Without normalization the
+    same 0.0 is the image's top-left corner, which is why the standardized
+    ablation uses spt.features.Standardizer to re-centre it.
+
+    The mask is cached alongside but is not an input to any model: a model
+    sees a filled point exactly as it sees an observed one.
     """
     T, N, _ = coords.shape
     out = coords.copy()
