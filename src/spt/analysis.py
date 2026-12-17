@@ -25,7 +25,14 @@ import pandas as pd
 __all__ = [
     "bootstrap_ci", "wilson_ci", "PairedResult", "paired_permutation_test",
     "compare_subsets", "worst_case_attacker", "attacker_sensitivity",
+    "fit_quality", "FIT_THRESHOLD",
 ]
+
+#: A model whose final training loss is above this fraction of chance-level
+#: loss, ln(n_classes), has not learned its own training set well enough for
+#: its test accuracy to say anything about the inputs. Fitted grids in this
+#: study sit at 0.11-0.36; the unstandardized no-normalization signer-ID grid at 0.76.
+FIT_THRESHOLD = 0.5
 
 
 # --------------------------------------------------------------------------
@@ -240,3 +247,27 @@ def attacker_sensitivity(results: pd.DataFrame) -> dict:
         "mean_worst_case": float(multi.worst_case_signer_acc.mean()),
         "mean_weakest": float(multi.weakest_signer_acc.mean()),
     }
+
+
+def fit_quality(results: pd.DataFrame) -> dict:
+    """Per task: mean final training loss as a fraction of chance-level loss.
+
+    Chance-level loss is ln(n_classes), the cross-entropy of a uniform guess.
+    A test accuracy is only evidence about the inputs if the model first fit
+    its training data; this is the check that says whether it did. Returns
+    {task: {"loss": .., "loss_vs_chance": .., "fitted": bool}}.
+    """
+    if "final_train_loss" not in results or results.empty:
+        return {}
+    out = {}
+    for task, g in results.groupby("task"):
+        g = g.dropna(subset=["final_train_loss", "n_classes"])
+        if g.empty:
+            continue
+        ratio = float((g.final_train_loss / np.log(g.n_classes)).mean())
+        out[str(task)] = {
+            "loss": float(g.final_train_loss.mean()),
+            "loss_vs_chance": ratio,
+            "fitted": ratio <= FIT_THRESHOLD,
+        }
+    return out
