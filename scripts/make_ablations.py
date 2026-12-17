@@ -27,21 +27,32 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from spt import __version__ as __spt_version__  # noqa: E402
+from spt.analysis import FIT_THRESHOLD, fit_quality  # noqa: E402
 
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-ABLATIONS = {
-    "results_nonorm.csv": (
-        "No shoulder normalization",
-        "Position in frame and apparent body size are restored. Both are "
-        "identity cues that the main pipeline deliberately removes.",
-    ),
-    "results_novel.csv": (
-        "No velocity channels",
-        "Signing pace and smoothness are withheld. Motion dynamics identify "
-        "people independently of anatomy.",
-    ),
+#: (control file, ablation file, label, what changes). Each ablation is read
+#: against its own control, never another's.
+ABLATIONS = [
+    ("results_control.csv", "results_nonorm.csv",
+     "No shoulder normalization",
+     "Position in frame and apparent body size are restored. Both are "
+     "identity cues that the main pipeline deliberately removes."),
+    ("results_control.csv", "results_novel.csv",
+     "No velocity channels",
+     "Signing pace and smoothness are withheld. Motion dynamics identify "
+     "people independently of anatomy."),
+    ("results_std_control.csv", "results_std_nonorm.csv",
+     "No shoulder normalization, standardized inputs",
+     "The same swap with both arms z-scored from training statistics. That "
+     "removes the input-scale and missing-hand side effects of switching "
+     "normalization off while keeping position and size, so this is the "
+     "comparison that isolates normalization."),
+]
+CONTROL_LABELS = {
+    "results_control.csv": "normalization on, velocity on",
+    "results_std_control.csv": "normalization on, velocity on, standardized inputs",
 }
 
 
@@ -53,7 +64,50 @@ def summarise(df: pd.DataFrame) -> dict:
         out[f"{key}_n"] = int(len(d))
     d = df[df.task == "signer_id"]
     out["eer"] = float(d.eer.mean()) if len(d) and d.eer.notna().any() else np.nan
+    q = fit_quality(df).get("signer_id", {})
+    out["signer_fit"] = q.get("loss_vs_chance", np.nan)
+    out["signer_fitted"] = q.get("fitted", True)
     return out
+
+
+def interpret(r: dict) -> str:
+    """One paragraph per ablation, refusing to read an unfitted model."""
+    label, d = r["ablation"], r["d_signer"]
+    if not (r["signer_fitted"] and r["control_fitted"]):
+        return (
+            f"**{label}: not interpretable.** The signer-ID model did not fit "
+            f"its training data (loss at {r['signer_fit']:.2f} of chance), so "
+            f"the {d:+.3f} change in signer-ID measures failed training, not "
+            "identity in the inputs. Do not cite it.\n\n"
+        )
+    if "normalization" in label.lower():
+        if d > 0.02:
+            return (
+                f"**{label}:** signer-ID rises by **{d:+.3f}**. That is the "
+                "identity which shoulder-centring and scaling were suppressing, "
+                "so the headline privacy figures are *conditional on* that "
+                "normalization. A deployment that skips it leaks more.\n\n"
+            )
+        if d < -0.02:
+            return (
+                f"**{label}:** signer-ID *falls* by **{d:+.3f}** although both "
+                "arms fitted, the opposite of the expected direction. Position "
+                "and size are not helping this model identify signers.\n\n"
+            )
+        return (
+            f"**{label}:** normalization barely moves signer-ID ({d:+.3f}), so "
+            "the privacy result is not an artefact of it.\n\n"
+        )
+    if r["d_sign"] > -0.03 and d < -0.02:
+        return (
+            f"**{label}:** signer-ID falls by **{d:+.3f}** while sign accuracy "
+            f"moves {r['d_sign']:+.3f}. That feature carries identity that "
+            "recognition does not need -- a cheap privacy win.\n\n"
+        )
+    return (
+        f"**{label}:** signer-ID changes by {d:+.3f} and sign accuracy by "
+        f"{r['d_sign']:+.3f}; not a separable privacy lever here.\n\n"
+    )
 
 
 def main() -> int:
@@ -63,92 +117,67 @@ def main() -> int:
     args = ap.parse_args()
 
     abl_dir = REPO_ROOT / args.dir
-    control_path = abl_dir / "results_control.csv"
-    if not control_path.exists():
-        sys.exit(f"{control_path} not found -- run `make ablations` first")
-    control = pd.read_csv(control_path)
+    controls = {}
+    for cfile in dict.fromkeys(c for c, *_ in ABLATIONS):
+        path = abl_dir / cfile
+        if path.exists():
+            controls[cfile] = summarise(pd.read_csv(path))
+    if not controls:
+        sys.exit(f"no control results in {abl_dir} -- run `make ablations` first")
 
     parts = ["# Preprocessing ablations\n\n"]
     parts.append(
-        "Each row is the identical grid -- same 5 subsets, folds, seeds and "
-        "training budget -- with exactly one preprocessing flag changed. "
-        "Differences are therefore attributable to that flag and nothing "
-        "else.\n\n"
+        "Each row is an identical grid -- same 5 subsets, folds, seeds and "
+        "training budget -- with exactly one preprocessing flag changed from "
+        "its control. Differences are therefore attributable to that flag.\n\n"
     )
+    for cfile, c in controls.items():
+        parts.append(
+            f"**Control** ({CONTROL_LABELS.get(cfile, cfile)}): sign "
+            f"{c['sign_acc']:.3f}, signer-ID {c['signer_acc']:.3f}, "
+            f"EER {c['eer']:.3f} over {c['sign_n'] + c['signer_n']} runs; "
+            f"signer-ID training loss at {c['signer_fit']:.2f} of chance.\n\n"
+        )
 
-    c = summarise(control)
-    parts.append(
-        f"**Control** (normalization on, velocity on): sign "
-        f"{c['sign_acc']:.3f}, signer-ID {c['signer_acc']:.3f}, "
-        f"EER {c['eer']:.3f} over {c['sign_n'] + c['signer_n']} runs.\n\n"
-    )
-
-    head = ("| Ablation | Sign accuracy | Δ | Signer-ID | Δ | EER | Δ |\n"
-            "|---|---:|---:|---:|---:|---:|---:|\n")
+    head = ("| Ablation | Sign accuracy | Δ | Signer-ID | Δ | EER | Δ | Fit |\n"
+            "|---|---:|---:|---:|---:|---:|---:|---|\n")
     body = ""
     rows = []
-    for fname, (label, _why) in ABLATIONS.items():
-        path = abl_dir / fname
-        if not path.exists():
-            body += f"| {label} | not run | | | | | |\n"
+    for cfile, afile, label, _why in ABLATIONS:
+        path = abl_dir / afile
+        if cfile not in controls or not path.exists():
+            body += f"| {label} | not run | | | | | | |\n"
             continue
+        c = controls[cfile]
         a = summarise(pd.read_csv(path))
+        fit = (f"{a['signer_fit']:.2f}" if a["signer_fitted"]
+               else f"**{a['signer_fit']:.2f} — did not fit**")
         body += (
             f"| {label} | {a['sign_acc']:.3f} | {a['sign_acc'] - c['sign_acc']:+.3f} "
             f"| {a['signer_acc']:.3f} | {a['signer_acc'] - c['signer_acc']:+.3f} "
-            f"| {a['eer']:.3f} | {a['eer'] - c['eer']:+.3f} |\n"
+            f"| {a['eer']:.3f} | {a['eer'] - c['eer']:+.3f} | {fit} |\n"
         )
-        rows.append({"ablation": label, **a,
+        rows.append({"ablation": label, "control": cfile, **a,
+                     "control_fitted": c["signer_fitted"],
                      "d_sign": a["sign_acc"] - c["sign_acc"],
                      "d_signer": a["signer_acc"] - c["signer_acc"],
                      "d_eer": a["eer"] - c["eer"]})
         print(f"[ablation] {label}: sign {a['sign_acc'] - c['sign_acc']:+.3f}, "
-              f"signer-ID {a['signer_acc'] - c['signer_acc']:+.3f}")
-
+              f"signer-ID {a['signer_acc'] - c['signer_acc']:+.3f}"
+              + ("" if a["signer_fitted"] else "  (did not fit)"))
     parts.append(head + body)
-    parts.append("\n## What each result means\n\n")
-    for fname, (label, why) in ABLATIONS.items():
-        parts.append(f"**{label}.** {why}\n\n")
+    parts.append(
+        f"\n*Fit* is the signer-ID model's final training loss as a fraction of "
+        f"chance-level loss, ln(10). Above {FIT_THRESHOLD} the model has not "
+        f"learned its own training set, and its test accuracy says nothing "
+        f"about how much identity the inputs carry.\n"
+    )
 
+    parts.append("\n## What each result means\n\n")
+    for _c, _a, label, why in ABLATIONS:
+        parts.append(f"**{label}.** {why}\n\n")
     for r in rows:
-        if r["ablation"].startswith("No shoulder"):
-            if r["d_signer"] > 0.02:
-                parts.append(
-                    f"Turning normalization off raises signer-ID by "
-                    f"**{r['d_signer']:+.3f}**. That is the identity which "
-                    "shoulder-centring and scaling were suppressing, and it means "
-                    "the headline privacy figures are *conditional on* that "
-                    "normalization. A deployment that skips it leaks more.\n\n"
-                )
-            elif r["d_signer"] < -0.02:
-                parts.append(
-                    f"Turning normalization off *lowers* signer-ID by "
-                    f"**{r['d_signer']:+.3f}**, which is the opposite of the "
-                    "expected direction -- most likely the unnormalised inputs are "
-                    "simply harder to fit. This should be investigated before the "
-                    "normalization choice is defended in print.\n\n"
-                )
-            else:
-                parts.append(
-                    "Normalization barely moves signer-ID "
-                    f"({r['d_signer']:+.3f}), so the privacy result is not an "
-                    "artefact of it. That is the convenient outcome and is worth "
-                    "stating explicitly.\n\n"
-                )
-        if r["ablation"].startswith("No velocity"):
-            if r["d_signer"] < -0.02 and r["d_sign"] > -0.03:
-                parts.append(
-                    f"Dropping velocity lowers signer-ID by **{r['d_signer']:+.3f}** "
-                    f"while sign accuracy moves {r['d_sign']:+.3f}. Pace is "
-                    "carrying identity that recognition does not need -- a cheap "
-                    "privacy win available at deployment.\n\n"
-                )
-            else:
-                parts.append(
-                    f"Dropping velocity changes signer-ID by {r['d_signer']:+.3f} "
-                    f"and sign accuracy by {r['d_sign']:+.3f}; motion dynamics are "
-                    "not a separable privacy lever here.\n\n"
-                )
+        parts.append(interpret(r))
 
     out = abl_dir / "ABLATIONS.md"
     out.write_text("".join(parts))
