@@ -46,6 +46,9 @@ splits:
 
 models:
   - name: bigru
+    # Same architecture as the control, different features: its own id, or its
+    # per-run files overwrite the control's in results/ablations/.
+    label: bigru_nonorm
     hidden: 160
     layers: 2
     dropout: 0.3
