@@ -1,0 +1,18 @@
+{
+  "config_file": "configs/default.yaml",
+  "tag": "lsa64-full",
+  "git_commit": "648c994c7769c566b46a31268202a5beb5bd66a8",
+  "elapsed_minutes": 995.73,
+  "n_runs": 225,
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "platform": "macOS-26.5.1-arm64-arm-64bit",
+  "python": "3.11.16",
+  "torch": "2.15.0",
+  "numpy": "1.26.4",
+  "mediapipe": "0.10.21",
+  "device": "mps"
+}
