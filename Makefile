@@ -4,7 +4,7 @@ CONFIG  ?= configs/default.yaml
 PORT    ?= 8501
 
 .DEFAULT_GOAL := help
-.PHONY: help setup setup-locked face-regions download metadata extract grid baseline signer-folds attack analysis ablations overfit grid-all plot results status \
+.PHONY: help setup setup-locked face-regions download metadata extract grid baseline signer-folds attack analysis ablations ablations-std overfit grid-all plot results status \
         dashboard test lint smoke all docs clean-cache clean-results disk
 
 help:  ## Show available targets
@@ -46,6 +46,11 @@ ablations:  ## Preprocessing ablations (normalization / velocity) vs matched con
 	$(PY) scripts/run_grid.py --config configs/ablation_control.yaml
 	$(PY) scripts/run_grid.py --config configs/ablation_nonorm.yaml
 	$(PY) scripts/run_grid.py --config configs/ablation_novel.yaml
+	$(PY) scripts/make_ablations.py
+
+ablations-std:  ## Normalization ablation with standardized inputs in both arms (the fair one)
+	$(PY) scripts/run_grid.py --config configs/ablation_std_control.yaml
+	$(PY) scripts/run_grid.py --config configs/ablation_std_nonorm.yaml
 	$(PY) scripts/make_ablations.py
 
 overfit:  ## Train/test curves: is the all_543 dip capacity or missing information?
