@@ -23,7 +23,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from spt.config import load_config  # noqa: E402
-from spt.runner import aggregate, load_all_results  # noqa: E402
+from spt.runner import aggregate, load_all_results, load_run_infos  # noqa: E402
 
 
 def fmt(v, nd=3) -> str:
@@ -253,6 +253,14 @@ def observations(t: pd.DataFrame, agg: pd.DataFrame, model: str) -> list[str]:
     return obs
 
 
+def _grid_line(info: dict) -> str:
+    seeds = info.get("seeds", [])
+    return (f"  - `{info.get('tag', '?')}` ({info.get('config_file', '?')}): "
+            f"{info.get('n_runs', '?')} runs, {len(seeds)} seed(s), "
+            f"{info.get('elapsed_minutes', '?')} min · commit "
+            f"`{str(info.get('git_commit', 'unknown'))[:10]}`\n")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="configs/default.yaml")
@@ -270,10 +278,15 @@ def main() -> int:
     RESULTS_FOR_OBS.append(results)
     agg = aggregate(results)
 
-    info = {}
-    info_path = results_dir / "run_info.json"
-    if info_path.exists():
-        info = json.loads(info_path.read_text())
+    # One provenance record per grid. A single shared run_info.json used to be
+    # overwritten by whichever grid ran last, so the header described the
+    # wrong grid; it is read only as a fallback for old results directories.
+    infos = load_run_infos(results_dir)
+    legacy = results_dir / "run_info.json"
+    if not infos and legacy.exists():
+        infos = [json.loads(legacy.read_text())]
+    info = next((i for i in infos if i.get("config_file", "").endswith("default.yaml")),
+                infos[0] if infos else {})
 
     fig_rel = Path("results") / "figures"
     try:
@@ -286,16 +299,13 @@ def main() -> int:
     parts.append(
         f"LSA64 (64 signs × 10 signers × 5 repetitions = 3200 clips), "
         f"MediaPipe Holistic 543 landmarks.\n\n"
-        f"- Runs: **{len(results)}** across "
-        f"{results.subset.nunique()} subsets × {results.split_kind.nunique()} split "
-        f"protocols × {results.model.nunique()} models × "
-        f"{results.seed.nunique()} seeds\n"
-        f"- Device: `{info.get('device', results.device.iloc[0] if len(results) else '?')}`"
+        f"- Runs: **{len(results)}** across {results.subset.nunique()} subsets, "
+        f"{results.model.nunique()} models and {len(infos) or 1} grid(s):\n"
+        + "".join(_grid_line(i) for i in infos)
+        + f"- Device: `{info.get('device', results.device.iloc[0] if len(results) else '?')}`"
         f" · torch `{info.get('torch', '?')}` · mediapipe `{info.get('mediapipe', '?')}`\n"
-        f"- Grid wall time: **{info.get('elapsed_minutes', '?')} min**"
-        f" · commit `{str(info.get('git_commit', 'unknown'))[:10]}`\n"
-        f"- Every number below is a mean over {results.seed.nunique()} seeds; "
-        f"± is the standard deviation.\n"
+        f"- Every number below is a mean over the seeds of the grid(s) it comes "
+        f"from; ± is the standard deviation across them.\n"
     )
 
     parts.append("\n## Main figure\n")
@@ -309,7 +319,11 @@ def main() -> int:
         f"![EER]({fig_rel}/eer_vs_points_bigru.png)\n"
     )
 
-    for model in sorted(agg.model.unique()):
+    # A model trained only to identify signers has no sign accuracy, so it has
+    # no trade-off to tabulate: it appears in the attacker section below.
+    sign_models = sorted(agg[agg.task == "sign_recognition"].model.unique())
+    id_only = sorted(set(agg.model) - set(sign_models))
+    for model in sign_models:
         table, t = build_table(agg, model)
         parts.append(f"\n## Results — `{model}`\n\n{table}")
         parts.append(f"\n### Observations — `{model}`\n\n")
@@ -341,6 +355,12 @@ def main() -> int:
             "never *only this much leaks*. The per-subset worst case is in "
             "`results/analysis/worst_case_attacker.csv`.\n\n"
         )
+        if id_only:
+            parts.append(
+                "Adversaries trained only to identify signers, with a longer "
+                "budget than the main grid and no sign-recognition runs: "
+                + ", ".join(f"`{m}`" for m in id_only) + ".\n\n"
+            )
         head = ("| Subset | Pts | Weakest attacker | Strongest attacker | Gap |\n"
                 "|---|---:|---:|---:|---:|\n")
         parts.append(head + "".join(

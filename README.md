@@ -226,7 +226,7 @@ results/
   tradeoff.csv       the table behind the main figure
   confusion/*.npy    per-run confusion matrices
   figures/*.png
-  run_info.json      config, library versions, git commit, wall time
+  run_info_*.json    per grid: config, library versions, git commit, wall time
 RESULTS.md           table + figures + observations generated from the numbers
 ```
 

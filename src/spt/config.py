@@ -164,7 +164,14 @@ class TrainingCfg:
 
 @dataclass
 class ModelCfg:
+    #: Architecture, as registered in `spt.models`. Selects the class only.
     name: str = "bigru"
+    #: Identity in the results table and in every per-run file name. Defaults
+    #: to `name`. Set it whenever a config trains an architecture with
+    #: hyperparameters other than another grid's model of the same name --
+    #: otherwise the two are averaged together in every table and their
+    #: per-run files overwrite each other (see tests/test_model_identity.py).
+    label: str = ""
     hidden: int = 160
     layers: int = 2
     dropout: float = 0.3
@@ -172,6 +179,10 @@ class ModelCfg:
     n_heads: int = 4
     #: skeleton_dml_resnet18 only
     pretrained: bool = True
+
+    @property
+    def id(self) -> str:
+        return self.label or self.name
 
 
 @dataclass
@@ -244,6 +255,13 @@ def load_config(path: str | Path) -> Config:
     cfg.splits = splits_raw
     cfg.models = models_raw
 
+    ids = [m.id for m in cfg.model_cfgs]
+    dupes = sorted({i for i in ids if ids.count(i) > 1})
+    if dupes:
+        raise ConfigError(
+            f"{path.name}: model id(s) {dupes} appear more than once; give each "
+            f"variant a distinct `label`"
+        )
     if not cfg.seeds:
         raise ConfigError("at least one seed is required")
     if len(set(cfg.seeds)) != len(cfg.seeds):

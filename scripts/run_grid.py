@@ -8,7 +8,7 @@ Writes:
     <results_dir>/aggregated.csv     mean/std across seeds
     <results_dir>/tradeoff.csv       the table behind the main figure
     <results_dir>/confusion/*.npy    per-run confusion matrices
-    <results_dir>/run_info.json      config, versions, git commit, timings
+    <results_dir>/run_info_<stem>.json  config, versions, git commit, timings
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 from spt import __version__ as __spt_version__  # noqa: E402
 
 from spt.config import load_config  # noqa: E402
-from spt.runner import aggregate, run_grid, tradeoff_table  # noqa: E402
+from spt.runner import aggregate, run_grid, run_info_path, tradeoff_table  # noqa: E402
 
 
 def git_commit() -> str:
@@ -83,7 +83,7 @@ def main() -> int:
         "mediapipe": mediapipe.__version__,
         "device": results.device.iloc[0] if len(results) else "n/a",
     }
-    (results_dir / "run_info.json").write_text(json.dumps(info, indent=2))
+    run_info_path(results_dir, cfg.paths.results_name).write_text(json.dumps(info, indent=2))
 
     print(f"\n[ok] {len(results)} runs in {elapsed / 60:.1f} min")
     print(f"     {results_path}")
