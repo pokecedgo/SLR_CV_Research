@@ -1,0 +1,69 @@
+# Ablation CONTROL, standardized: normalization ON, inputs z-scored.
+#
+#     make ablations-std
+#
+# The matched baseline for ablation_std_nonorm. Identical to ablation_control
+# except that every (point, channel) is z-scored with training-split
+# statistics (features.standardize, spt.features.Standardizer).
+#
+# WHY A SECOND PAIR
+# ablation_nonorm switched normalization off and its signer-ID model then
+# failed to fit its own training set (final loss 2.0-2.2 on hand subsets;
+# chance is 2.30). Two side effects, not normalization itself, explain it:
+# raw image coordinates vary ~4.8x less than shoulder-normalized ones, and
+# a hand never detected in a clip (66% of clips) is imputed at 0.0 -- the
+# body centre after normalization, the image corner without it.
+#
+# Standardizing both arms removes both side effects while keeping every
+# difference between clips (it is one affine map shared by all of them), so
+# this pair differs in exactly one thing: whether position and size were
+# normalized away.
+
+tag: "ablation-std-control"
+seeds: [0, 1]
+subsets: [all_543, dos_santos_75, body_hands_no_face, hands_only, one_hand_21]
+
+paths:
+  data_root: data/raw/lsa64
+  metadata_csv: data/metadata.csv
+  keypoints_dir: data/keypoints
+  results_dir: results/ablations
+  checkpoints_dir: checkpoints
+  results_name: results_std_control.csv
+
+dataset: {name: lsa64, field_order: auto, sign_labels_csv: configs/lsa64_sign_labels.csv}
+pose: {estimator: mediapipe_holistic, min_detection_confidence: 0.4, min_tracking_confidence: 0.4, model_complexity: 1}
+extraction: {workers: 6, dtype: float32, trim_idle: true, overwrite: false}
+
+features:
+  n_frames: 32
+  normalize: true       # normalization ON
+  impute: true
+  use_velocity: true
+  standardize: true     # both standardized configs: train-fitted z-scores
+
+splits:
+  - kind: leave_signers_out
+    n_folds: 3
+    n_val_signers: 1
+    first_fold_only: true
+  - kind: signer_id_held_out_signs
+    n_sign_folds: 3
+    n_val_signs: 6
+
+models:
+  - name: bigru
+    label: bigru_std
+    hidden: 160
+    layers: 2
+    dropout: 0.3
+
+training:
+  epochs: 30
+  batch_size: 128
+  lr: 0.002
+  weight_decay: 0.0001
+  warmup_epochs: 2
+  grad_clip: 1.0
+  num_workers: 0
+  device: auto
