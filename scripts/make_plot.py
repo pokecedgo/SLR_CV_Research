@@ -169,8 +169,8 @@ def _averaged_over(d: pd.DataFrame) -> str:
 def main_curve(agg: pd.DataFrame, model: str, out: Path) -> None:
     """MAIN FIGURE: accuracy vs number of keypoints, one shared y-axis."""
     d = agg[agg.model == model]
-    if d.empty:
-        return
+    if set(d.task) != {"sign_recognition", "signer_id"}:
+        return          # one curve is not a trade-off (signer-ID-only attackers)
     fig, ax = plt.subplots(figsize=(10.5, 6.4), facecolor=SURFACE)
 
     # Categorical x, not log.

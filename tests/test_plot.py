@@ -17,3 +17,17 @@ def test_subtitle_counts_seeds_from_the_data():
     assert P._averaged_over(pd.DataFrame({"accuracy_count": [3, 3]})) == "Mean over 3 seeds"
     assert "no error bars" in P._averaged_over(pd.DataFrame({"accuracy_count": [1]}))
     assert "1-3" in P._averaged_over(pd.DataFrame({"accuracy_count": [1, 3]}))
+
+
+def _agg(tasks):
+    return pd.DataFrame([{
+        "model": "m", "task": t, "split_kind": "leave_signers_out", "subset": "s",
+        "n_points": 2, "accuracy_mean": .5, "accuracy_std": np.nan,
+        "accuracy_count": 1, "chance": .1, "n_classes": 10} for t in tasks])
+
+
+def test_no_tradeoff_figure_for_a_model_with_one_task(tmp_path):
+    P.main_curve(_agg(["signer_id"]), "m", tmp_path / "curve")
+    assert not list(tmp_path.iterdir())
+    P.main_curve(_agg(["signer_id", "sign_recognition"]), "m", tmp_path / "curve")
+    assert (tmp_path / "curve.png").exists()
