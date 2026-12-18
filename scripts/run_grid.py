@@ -26,6 +26,7 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from spt import __version__ as __spt_version__  # noqa: E402
 
+from spt.buildinfo import build_info  # noqa: E402
 from spt.config import load_config  # noqa: E402
 from spt.runner import aggregate, run_grid, run_info_path, tradeoff_table  # noqa: E402
 
@@ -72,7 +73,9 @@ def main() -> int:
     info = {
         "config_file": args.config,
         "tag": cfg.tag,
+        "spt_version": __spt_version__,
         "git_commit": git_commit(),
+        "uncommitted_code": build_info().local_changes,
         "elapsed_minutes": round(elapsed / 60, 2),
         "n_runs": len(results),
         "seeds": cfg.seeds,
