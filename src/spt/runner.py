@@ -228,7 +228,29 @@ def load_all_results(results_dir: Path) -> pd.DataFrame:
     _check_one_architecture_per_model(out)
     # A model+subset+split+seed should appear once; keep the last written.
     key = ["subset", "split_name", "model", "seed", "tag"]
-    return out.drop_duplicates(subset=key, keep="last").reset_index(drop=True)
+    out = out.drop_duplicates(subset=key, keep="last")
+    return drop_repeated_runs(out).reset_index(drop=True)
+
+
+def drop_repeated_runs(results: pd.DataFrame) -> pd.DataFrame:
+    """Keep one copy of a training run that two grids both recorded.
+
+    Split names do not identify a split across grids: the main grid's single
+    `signer_id_held_out_signs` split is fold 1 of the 5-fold grid, so both
+    trained the same runs. Training is deterministic, so a repeat is
+    recognised by its final training loss matching to full precision for the
+    same model, subset, task, seed and partition sizes. The most specific
+    split name (the numbered fold) is kept.
+    """
+    key = ["model", "subset", "task", "seed", "n_parameters", "n_train",
+           "n_test", "final_train_loss", "accuracy"]
+    if not set(key) <= set(results) or "tag" not in results:
+        return results
+    by_name = results.assign(_len=results.split_name.str.len()).sort_values(
+        "_len", ascending=False, kind="stable")
+    first_tag = by_name.groupby(key, dropna=False).tag.transform("first")
+    repeat = by_name.duplicated(subset=key) & (by_name.tag != first_tag)
+    return results.drop(index=repeat[repeat].index)
 
 
 def _check_one_architecture_per_model(results: pd.DataFrame) -> None:
