@@ -309,6 +309,22 @@ def aggregate(results: pd.DataFrame) -> pd.DataFrame:
     return agg.reset_index().sort_values(["task", "n_points", "model"])
 
 
+def mean_and_spread(rows: pd.DataFrame, metric: str = "accuracy") -> tuple[float, float, str]:
+    """(mean, std, unit) of aggregated rows for one subset, model and task.
+
+    With several splits the std is taken across split means, so it carries
+    the variation from *which* signers or signs were held out -- much larger
+    than seed noise, and the one that says how far a number generalises. With
+    one split only seed noise exists, and `unit` says so.
+    """
+    if rows.empty:
+        return float("nan"), float("nan"), "splits"
+    means = rows[f"{metric}_mean"]
+    if len(rows) > 1:
+        return float(means.mean()), float(means.std()), "splits"
+    return float(means.iloc[0]), float(rows[f"{metric}_std"].iloc[0]), "seeds"
+
+
 def tradeoff_table(results: pd.DataFrame) -> pd.DataFrame:
     """One row per (subset, model): sign accuracy vs signer-ID accuracy.
 
@@ -333,12 +349,12 @@ def tradeoff_table(results: pd.DataFrame) -> pd.DataFrame:
             }
             for kind in sorted(s_rows.split_kind.unique()):
                 sel = s_rows[s_rows.split_kind == kind]
-                row[f"sign_acc__{kind}"] = sel.accuracy_mean.mean()
-                row[f"sign_acc_std__{kind}"] = sel.accuracy_mean.std()
+                mean, std, _ = mean_and_spread(sel)
+                row[f"sign_acc__{kind}"] = mean
+                row[f"sign_acc_std__{kind}"] = std
                 row[f"sign_f1__{kind}"] = sel.macro_f1_mean.mean()
             if not i_rows.empty:
-                row["signer_acc"] = i_rows.accuracy_mean.mean()
-                row["signer_acc_std"] = i_rows.accuracy_std.mean()
+                row["signer_acc"], row["signer_acc_std"], _ = mean_and_spread(i_rows)
                 row["signer_top3"] = i_rows.top3_mean.mean()
                 row["signer_eer"] = i_rows.eer_mean.mean()
                 row["signer_chance"] = i_rows.chance.iloc[0]
