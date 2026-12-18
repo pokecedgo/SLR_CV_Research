@@ -36,3 +36,14 @@ accuracy hides.
 **Top-3 accuracy** — how often the correct answer is among the model's three
 best guesses. For identification it is the more alarming number: a shortlist of
 three out of ten people is already a serious privacy loss.
+
+**Split / fold** — one way of dividing the clips into training and test. Five
+folds means five divisions, each holding out different signs or signers.
+
+**Seed** — the random starting point of one training run. Runs that differ only
+in seed see identical clips, so they show how noisy training is, not how well a
+result generalises.
+
+**±** — in `RESULTS.md`, how much a number varies between folds. Where there is
+only one fold it is the variation between seeds, and where there is one run it
+is left out.
