@@ -35,7 +35,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from spt.config import load_config  # noqa: E402
-from spt.runner import aggregate, load_all_results  # noqa: E402
+from spt.runner import aggregate, load_all_results, mean_and_spread  # noqa: E402
 
 # Validated categorical slots 1-3 (see dataviz reference palette; all-pairs
 # validated for light mode: worst CVD dE 9.2, worst normal-vision dE 24.0).
@@ -158,6 +158,13 @@ def _chance_line(ax, y: float, label: str):
             va="center", ha="left")
 
 
+def _by_points(d: pd.DataFrame, metric: str = "accuracy") -> pd.DataFrame:
+    """Mean and error bar per subset size, with the same meaning of "error bar"
+    as ± in RESULTS.md: std across held-out splits, or seeds if only one split."""
+    rows = [(n, *mean_and_spread(g, metric)[:2]) for n, g in d.groupby("n_points")]
+    return pd.DataFrame(rows, columns=["n_points", "acc", "std"])
+
+
 def _averaged_over(d: pd.DataFrame) -> str:
     """"Mean over 3 seeds", from the rows themselves rather than by assumption."""
     n = sorted({int(c) for c in d.accuracy_count})
@@ -190,10 +197,7 @@ def main_curve(agg: pd.DataFrame, model: str, out: Path) -> None:
         sel = sign[sign.split_kind == kind]
         if sel.empty:
             continue
-        # Average the k folds of a split kind, propagating seed std.
-        g = sel.groupby("n_points").agg(
-            acc=("accuracy_mean", "mean"), std=("accuracy_std", "mean")
-        ).reset_index().sort_values("n_points")
+        g = _by_points(sel)
         ax.errorbar([xpos[p] for p in g.n_points], g.acc, yerr=g["std"].fillna(0),
                     color=color, marker=marker, markersize=7, linewidth=2, capsize=3,
                     elinewidth=1, label=label, zorder=3,
@@ -201,9 +205,7 @@ def main_curve(agg: pd.DataFrame, model: str, out: Path) -> None:
 
     ident = d[d.task == "signer_id"]
     if not ident.empty:
-        g = ident.groupby("n_points").agg(
-            acc=("accuracy_mean", "mean"), std=("accuracy_std", "mean")
-        ).reset_index().sort_values("n_points")
+        g = _by_points(ident)
         ax.errorbar([xpos[p] for p in g.n_points], g.acc, yerr=g["std"].fillna(0),
                     color=ORANGE, marker="D", markersize=7, linewidth=2, capsize=3,
                     elinewidth=1, label="Signer-ID accuracy (unseen signs)", zorder=3,
@@ -304,8 +306,7 @@ def eer_plot(agg: pd.DataFrame, model: str, out: Path) -> None:
     d = agg[(agg.model == model) & (agg.task == "signer_id")]
     if d.empty or d.eer_mean.isna().all():
         return
-    g = d.groupby("n_points").agg(eer=("eer_mean", "mean"),
-                                  std=("eer_std", "mean")).reset_index().sort_values("n_points")
+    g = _by_points(d, "eer").rename(columns={"acc": "eer"})
     names = {int(p): d[d.n_points == p].subset.iloc[0] for p in g.n_points}
 
     fig, ax = plt.subplots(figsize=(9.5, 5.4), facecolor=SURFACE)
