@@ -523,7 +523,7 @@ def tab_attacker(results_dir):
         st.info("Run `make grid` first.")
         return
 
-    from spt.analysis import attacker_sensitivity, worst_case_attacker
+    from spt.analysis import attacker_sensitivity, attacker_summary, worst_case_attacker
 
     wc = worst_case_attacker(res)
     if wc.empty:
@@ -568,6 +568,17 @@ def tab_attacker(results_dir):
               "Attackers"]].round(3),
         hide_index=True, width="stretch", height=430,
     )
+
+    with st.expander("Can these attackers be compared with each other?"):
+        st.markdown(explain.ATTACKER_COMPARABILITY)
+        summary = attacker_summary(res).rename(columns={
+            "model": "Attacker", "runs": "Runs", "splits": "Splits",
+            "seeds": "Seeds", "n_train": "Training clips", "epochs": "Epochs",
+            "test_acc": "Signer identified"})
+        st.dataframe(
+            summary[["Attacker", "Signer identified", "Training clips", "Runs",
+                     "Splits", "Seeds", "Epochs"]].round(3),
+            hide_index=True, width="stretch")
 
     fig, ax = plt.subplots(figsize=(10, 5.0), facecolor=CANVAS)
     ax.set_facecolor(CANVAS)

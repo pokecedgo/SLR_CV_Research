@@ -209,6 +209,13 @@ set's privacy has not really been measured yet; it just has not been attacked
 hard enough.
 """
 
+ATTACKER_COMPARABILITY = """
+Not directly. The attackers did not all train on the same clips, so a lower score
+can mean less training data rather than a worse method. The worst case above is
+unaffected: whatever recovered the identity did recover it. For a comparison on
+identical clips see `results/analysis/ANALYSIS.md`.
+"""
+
 DEPLOY_BUTTON_EXPLAINER = """
 **That "Deploy" button is Streamlit's, not part of this project — don't use it.**
 
