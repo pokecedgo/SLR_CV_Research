@@ -23,10 +23,9 @@ make setup        # venv on Python 3.11 + deps + face-region generation
 make download     # fetch LSA64 (reads the licence notes first — see below)
 make metadata     # path, sign_id, signer_id, repetition  ->  data/metadata.csv
 make extract      # MediaPipe Holistic over 3200 videos (~60 min, resumable)
-make grid         # main grid: BiGRU, every subset x split x 3 seeds (~1 h)
+make grid         # main grid: BiGRU, every subset x split x 3 seeds (~2 h)
 make baseline     # dos Santos ResNet-18 reference baseline (~4 h)
 make attack       # attacker-strength study: what the BEST adversary extracts
-make signer-folds # signer-ID over 5 sign folds, for statistical power (~1 h)
 make ablations    # normalization / velocity vs a matched control
 make ablations-std # the normalization ablation with standardized inputs
 make analysis     # worst-case attacker, CIs, paired significance tests
@@ -47,10 +46,14 @@ in `results/run_info_results*.json` are longer.
 
 | | Subsets | Splits | Seeds | Runs | Time |
 |---|---:|---:|---:|---:|---:|
-| `configs/default.yaml` (BiGRU) | 15 | 5 | 3 | 225 | ~1 h |
+| `configs/default.yaml` (BiGRU) | 15 | 9 | 3 | 405 | ~2 h |
 | `configs/baseline_resnet.yaml` (ResNet-18) | 15 | 2 | 1 | 30 | ~4 h |
-| `configs/signer_folds.yaml` (BiGRU, signer-ID only) | 15 | 5 | 3 | 225 | ~1 h |
 | `configs/attack.yaml` (transformer + larger BiGRU, signer-ID only) | 15 | 3 | 1 | 90 | ~2.5 h |
+
+The committed `results.csv` is an older 225-run version of the first row, from
+when it had a single signer-ID split; `configs/signer_folds.yaml` (225 runs, ~1 h)
+added the five folds afterwards. `default.yaml` now includes those folds, so a
+fresh reproduction needs only `make grid`.
 
 The fast model carries the statistics (3 seeds, 3 signer folds); the published
 baseline covers **every subset** so the *shape* of the trade-off can be checked
