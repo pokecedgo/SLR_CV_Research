@@ -332,13 +332,8 @@ def main() -> int:
             parts.append(f"{i}. {o}\n")
 
     # ------------------------------------------- attacker strength (headline caveat)
-    try:
-        from spt.analysis import attacker_sensitivity, worst_case_attacker
-
-        wc = worst_case_attacker(results)
-        sens = attacker_sensitivity(results)
-    except Exception:
-        wc, sens = pd.DataFrame(), {}
+    wc = worst_case_attacker(results)
+    sens = attacker_sensitivity(results)
 
     parts.append("\n## How much the privacy result depends on the attacker\n\n")
     if sens:
