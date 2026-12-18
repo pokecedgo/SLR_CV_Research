@@ -21,7 +21,6 @@ paths:
   metadata_csv: data/smoke_metadata.csv
   keypoints_dir: data/keypoints          # shared with the full run; resumable
   results_dir: results/smoke
-  checkpoints_dir: checkpoints/smoke
 
 dataset:
   name: lsa64

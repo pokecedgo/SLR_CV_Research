@@ -34,7 +34,6 @@ paths:
   metadata_csv: data/metadata.csv
   keypoints_dir: data/keypoints
   results_dir: results
-  checkpoints_dir: checkpoints
   results_name: results_attack.csv
 
 dataset:
