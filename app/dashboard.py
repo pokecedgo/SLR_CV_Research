@@ -718,8 +718,13 @@ def tab_emails():
             st.caption("Select all and copy, then paste into Outlook.")
 
 
+def confusion_noun(stem: str) -> str:
+    """What one row of a confusion matrix is, from its run's file name."""
+    return "signer" if "__signer_id_" in stem else "sign"
+
+
 def tab_confusion(results_dir):
-    st.markdown("#### Which signs get mistaken for each other")
+    st.markdown("#### What gets mistaken for what")
     st.markdown(explain.TAB_HELP["confusion"])
     conf_dir = Path(results_dir) / "confusion"
     files = sorted(conf_dir.glob("*.npy")) if conf_dir.exists() else []
@@ -730,22 +735,23 @@ def tab_confusion(results_dir):
     choice = st.selectbox("Which experiment", [f.stem for f in files],
                           format_func=lambda s: s.replace("__", "  ·  "))
     cm = np.load(conf_dir / f"{choice}.npy")
+    noun = confusion_noun(choice)
     norm = cm / np.maximum(cm.sum(axis=1, keepdims=True), 1)
 
     fig, ax = plt.subplots(figsize=(7.4, 6.2), facecolor=CANVAS)
     im = ax.imshow(norm, cmap="Blues", vmin=0, vmax=1, interpolation="nearest")
     ax.set_xlabel("What the model guessed", color=INK_SOFT)
-    ax.set_ylabel("The true sign", color=INK_SOFT)
+    ax.set_ylabel(f"The true {noun}", color=INK_SOFT)
     ax.tick_params(colors=INK_SOFT, labelsize=7, length=0)
     for s in ax.spines.values():
         s.set_color(RULE)
-    fig.colorbar(im, ax=ax, fraction=.045, label="share of that sign's clips")
+    fig.colorbar(im, ax=ax, fraction=.045, label=f"share of that {noun}'s clips")
     st.pyplot(fig, width="stretch")
     plt.close(fig)
 
     c1, c2 = st.columns(2)
     c1.metric("Correct overall", f"{np.trace(cm) / max(1, cm.sum()):.1%}")
-    c2.metric("Different signs", cm.shape[0])
+    c2.metric(f"Different {noun}s", cm.shape[0])
 
 
 def tradeoff_figure(agg: pd.DataFrame, model: str):
