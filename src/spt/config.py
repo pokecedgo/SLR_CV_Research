@@ -161,7 +161,6 @@ class TrainingCfg:
     weight_decay: float = 1e-4
     warmup_epochs: int = 2
     grad_clip: float = 1.0
-    early_stop_patience: int = 0      # 0 = off; a fixed budget is more comparable
     num_workers: int = 0
     device: str = "auto"              # auto -> mps, else cuda, else cpu
     amp: bool = False
