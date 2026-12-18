@@ -2,9 +2,12 @@
 
 **Why is the full 543-point set not the most accurate?**
 It feeds 3258 numbers per frame into roughly 1600 training clips, so the input
-layer alone has ~520k parameters. `make overfit` plots train vs test curves to
-check whether that is capacity rather than missing information. Do not claim
-"more keypoints hurt recognition" without that evidence.
+layer alone has ~520k parameters. `make overfit` plots train vs test curves, and
+they show overfitting: after 30 epochs the 543-point model is at 100% on its
+training clips and 79% on unseen signers, while the 21-point model is at 99% and
+96%. So the drop comes from the learner, not from missing information. Write
+"this model overfits on 543 points", never "more keypoints hurt recognition".
+(One fold and one seed; see `results/analysis/overfitting.csv`.)
 
 **Why hold out signs for the signer-ID task rather than clips?**
 Holding out clips lets a model identify someone by memorising a sign they
