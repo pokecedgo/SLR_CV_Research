@@ -26,7 +26,9 @@ make extract      # MediaPipe Holistic over 3200 videos (~60 min, resumable)
 make grid         # main grid: BiGRU, every subset x split x 3 seeds (~4.5 h)
 make baseline     # dos Santos ResNet-18 reference baseline (~7 h)
 make attack       # attacker-strength study: what the BEST adversary extracts
+make signer-folds # signer-ID over 5 sign folds, for statistical power (~1 h)
 make ablations    # normalization / velocity vs a matched control
+make ablations-std # the normalization ablation with standardized inputs
 make analysis     # worst-case attacker, CIs, paired significance tests
 make plot         # the trade-off figures
 make results      # RESULTS.md
@@ -45,6 +47,8 @@ would be roughly **100 hours**, so the budget is split:
 |---|---:|---:|---:|---:|---:|
 | `configs/default.yaml` (BiGRU) | 15 | 5 | 3 | 225 | ~4.5 h |
 | `configs/baseline_resnet.yaml` (ResNet-18) | 15 | 2 | 1 | 30 | ~7 h |
+| `configs/signer_folds.yaml` (BiGRU, signer-ID only) | 15 | 5 | 3 | 225 | ~1 h |
+| `configs/attack.yaml` (transformer + larger BiGRU, signer-ID only) | 15 | 3 | 1 | 90 | long |
 
 The fast model carries the statistics (3 seeds, 3 signer folds); the published
 baseline covers **every subset** so the *shape* of the trade-off can be checked
