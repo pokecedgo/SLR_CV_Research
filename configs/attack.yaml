@@ -4,11 +4,22 @@
 #
 # WHY THIS EXISTS
 # A privacy number produced by one model is a statement about that model, not
-# about the keypoints. The main grid's BiGRU recovered signer identity at 0.21
-# from hands-only subsets and 0.70 from all_543 — but the Skeleton-DML/ResNet-18
-# baseline, on identical keypoints, reached 0.99 on all_543 and 0.91 on a
-# face+hands subset with no body pose at all. The weak model was measuring its
-# own capacity, not the information in the data.
+# about the keypoints. On identical keypoints the Skeleton-DML/ResNet-18
+# baseline identifies signers far more often than the main grid's BiGRU (0.99
+# against 0.70 on all_543; 0.91 against 0.46 on a face+hands subset with no
+# body pose at all).
+#
+# WHAT IT FOUND
+# More capacity and a longer budget did not make a stronger attacker. Both
+# models here reach the label-smoothing floor of the training loss, i.e. they
+# memorise the training clips, and on the same folds neither beats the small
+# BiGRU on average. They still count: the transformer is the best recurrent or
+# attention model on all_543. But the worst case comes from ResNet-18.
+#
+# COMPARABILITY
+# 3 sign folds here against 5 in the other grids means about a fifth fewer
+# training clips per run. Do not rank these models against the main grid's;
+# results/analysis/ANALYSIS.md has the like-for-like table.
 #
 # A real attacker chooses their own architecture and trains as long as they
 # like. So the reportable privacy figure is the MAXIMUM identity extracted by
