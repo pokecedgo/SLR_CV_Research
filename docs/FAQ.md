@@ -45,8 +45,16 @@ over the hand-only subsets, against 0.10 for guessing. Adding upper-body points
 *or* face points raises that to about 0.9. `dos_santos_118` has no body points at
 all and ResNet-18 still names the signer 91% of the time from it.
 
+**Are people identified by how they sign or by how they are built?**
+Mostly by build, on this evidence. A linear classifier that sees only each clip's
+average pose, with no motion at all, names the signer 89% of the time on the sets
+that include the body, as often as the best network does. Averaging away motion
+therefore protects nobody. Hand-only sets stay near 0.19 with the same method.
+Camera angle is a caveat: if it was fixed per signer, it would look like build.
+
 **Why didn't the bigger attack model identify people better?**
 It memorised its training clips. Its training loss is at the lowest value label
-smoothing allows, so extra size or epochs had nothing left to improve. Compare
+smoothing allows, so extra size or epochs had nothing left to improve. Rescaling
+the inputs did help, a lot: see `results/ablations/ABLATIONS.md`. Compare
 attackers only in the like-for-like table in `results/analysis/ANALYSIS.md`: the
 attack grid uses 3 folds and the others 5, so it also trains on fewer clips.
