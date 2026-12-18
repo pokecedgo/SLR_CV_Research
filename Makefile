@@ -4,7 +4,7 @@ CONFIG  ?= configs/default.yaml
 PORT    ?= 8501
 
 .DEFAULT_GOAL := help
-.PHONY: help setup setup-locked face-regions download metadata extract grid baseline signer-folds attack analysis ablations ablations-std overfit grid-all plot results status \
+.PHONY: help setup setup-locked face-regions download metadata extract grid baseline signer-folds attack linear-attack analysis ablations ablations-std overfit grid-all plot results status \
         dashboard test lint smoke all docs clean-cache clean-results disk
 
 help:  ## Show available targets
@@ -41,6 +41,9 @@ signer-folds:  ## Re-run signer-ID with 5 sign folds (statistical power)
 
 attack:  ## Attacker-strength study: how much identity can the BEST model extract?
 	$(PY) scripts/run_grid.py --config configs/attack.yaml
+
+linear-attack:  ## Linear attacker on average pose: identity with no motion and no deep model
+	$(PY) scripts/linear_attacker.py
 
 ablations:  ## Preprocessing ablations (normalization / velocity) vs matched control
 	$(PY) scripts/run_grid.py --config configs/ablation_control.yaml
