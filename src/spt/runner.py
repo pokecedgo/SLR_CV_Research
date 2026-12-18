@@ -289,6 +289,47 @@ def run_info_path(results_dir: Path, results_name: str) -> Path:
     return Path(results_dir) / f"run_info_{Path(results_name).stem}.json"
 
 
+def write_run_info(results_dir: Path, cfg, results_name: str, results: pd.DataFrame,
+                   *, config_file: str, elapsed_seconds: float,
+                   tag: str | None = None) -> Path:
+    """Record what produced a results file: config, versions, commit, timing."""
+    import platform
+    import subprocess
+
+    import mediapipe
+    import torch
+
+    from . import __version__
+    from .buildinfo import build_info
+
+    try:
+        commit = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=Path(__file__).parent,
+            stderr=subprocess.DEVNULL,
+        ).decode().strip()
+    except (OSError, subprocess.CalledProcessError):
+        commit = "unknown"
+    info = {
+        "config_file": config_file,
+        "tag": tag or cfg.tag,
+        "spt_version": __version__,
+        "git_commit": commit,
+        "uncommitted_code": build_info().local_changes,
+        "elapsed_minutes": round(elapsed_seconds / 60, 2),
+        "n_runs": len(results),
+        "seeds": sorted(int(s) for s in results.seed.unique()),
+        "platform": platform.platform(),
+        "python": platform.python_version(),
+        "torch": torch.__version__,
+        "numpy": np.__version__,
+        "mediapipe": mediapipe.__version__,
+        "device": results.device.iloc[0] if len(results) else "n/a",
+    }
+    path = run_info_path(results_dir, results_name)
+    path.write_text(json.dumps(info, indent=2))
+    return path
+
+
 def load_run_infos(results_dir: Path) -> list[dict]:
     """Provenance of every grid in a results directory, oldest file first."""
     import json
