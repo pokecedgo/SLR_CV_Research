@@ -18,9 +18,16 @@ make grid CONFIG=<config from run_info_<stem>.json>
 ```
 
 Seeds are fixed everywhere, and the model is constructed *after* seeding, so a
-rerun on the same hardware reproduces the numbers exactly. Across hardware,
+rerun on the same hardware reproduces the numbers exactly. This has been checked:
+on 2026-12-17, 75 signer-ID runs were repeated on the original Mac and every
+accuracy and EER matched. Across hardware,
 expect small floating-point differences; the conclusions are far larger than
 that drift.
+
+The loader uses that determinism. The main grid's single signer-ID split is also
+fold 1 of `configs/signer_folds.yaml`, so both files contain those 45 runs;
+`load_all_results` keeps one copy. Row counts in `results*.csv` therefore add up
+to more than the run count in `RESULTS.md`.
 
 ## What is not reproducible from this repo alone
 
