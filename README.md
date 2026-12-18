@@ -309,7 +309,7 @@ helps the training grid only; MediaPipe extraction is CPU-bound either way.
 ## Tests
 
 ```bash
-make test     # 199 tests
+make test
 ```
 
 Covering: subset indices against the vendored published source; face regions
