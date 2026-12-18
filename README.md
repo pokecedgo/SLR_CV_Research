@@ -188,14 +188,19 @@ and paired permutation tests (`make analysis`).
 ### A privacy number is a statement about one attacker
 
 `make attack` exists because this bit the study. The BiGRU recovered signer
-identity at 0.21 from hands-only subsets; the ResNet-18 baseline, on **identical
-keypoints**, reached 0.99 on `all_543` and 0.91 on a face+hands subset with no
-body pose at all. The weak model was measuring its own capacity, not the
-information in the data.
+identity at about 0.70 from `all_543` and 0.46 from a face+hands subset with no
+body pose; the ResNet-18 baseline, on **identical keypoints**, reached 0.99 and
+0.91. The first model was measuring its own limits, not the information in the
+data.
+
+Those limits are not simply size. A BiGRU with nine times the parameters and
+twice the epochs fits its training clips almost perfectly and identifies signers
+no better than the small one on the same folds. What made ResNet-18 stronger is
+how it generalises, so "we trained a bigger model" is not evidence of privacy.
 
 So the reportable figure per subset is the **maximum** identity recovered by any
-adversary tried — never the mean, which would average a 0.21 attacker with a
-0.91 attacker and report 0.57. Every privacy number here means *at least this
+adversary tried — never the mean, which would average a 0.46 attacker with a
+0.91 attacker and report 0.69. Every privacy number here means *at least this
 much leaks*, never *only this much leaks*.
 
 ### Statistical power, and a bug this repo had
