@@ -25,7 +25,7 @@ import pandas as pd
 __all__ = [
     "bootstrap_ci", "wilson_ci", "PairedResult", "paired_permutation_test",
     "compare_subsets", "worst_case_attacker", "attacker_sensitivity",
-    "fit_quality", "FIT_THRESHOLD",
+    "fit_quality", "FIT_THRESHOLD", "attacker_summary", "matched_attackers",
 ]
 
 #: A model whose final training loss is above this fraction of chance-level
@@ -262,6 +262,43 @@ def attacker_sensitivity(results: pd.DataFrame) -> dict:
         "mean_worst_case": float(multi.worst_case_signer_acc.mean()),
         "mean_weakest": float(multi.weakest_signer_acc.mean()),
     }
+
+
+def attacker_summary(results: pd.DataFrame) -> pd.DataFrame:
+    """Per attacker: what it was trained on, how well it fitted, how it did.
+
+    Grids differ in protocol, so a mean per attacker is not by itself a
+    ranking. Reporting training clips and splits next to it shows when two
+    means are not comparable; `matched_attackers` gives the ones that are.
+    """
+    d = results[results.task == "signer_id"]
+    if d.empty:
+        return pd.DataFrame()
+    d = d.assign(_loss=d.final_train_loss / np.log(d.n_classes))
+    return (
+        d.groupby("model")
+        .agg(runs=("accuracy", "size"), splits=("split_name", "nunique"),
+             seeds=("seed", "nunique"), n_train=("n_train", "mean"),
+             epochs=("epochs", "max"), n_parameters=("n_parameters", "median"),
+             loss_vs_chance=("_loss", "mean"), test_acc=("accuracy", "mean"))
+        .reset_index()
+    )
+
+
+def matched_attackers(results: pd.DataFrame) -> pd.DataFrame:
+    """attacker_summary over only the runs every attacker has in common.
+
+    Runs match on subset, split, seed *and* partition sizes: fold 1 of a
+    3-fold split and fold 1 of a 5-fold split share a name but hold out
+    different signs.
+    """
+    d = results[results.task == "signer_id"]
+    key = ["subset", "split_name", "seed", "n_train", "n_test"]
+    n_models = d.model.nunique()
+    if n_models < 2:
+        return pd.DataFrame()
+    shared = d.groupby(key).model.transform("nunique") == n_models
+    return attacker_summary(d[shared])
 
 
 def fit_quality(results: pd.DataFrame) -> dict:
