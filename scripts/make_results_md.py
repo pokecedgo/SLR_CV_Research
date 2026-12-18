@@ -244,8 +244,9 @@ def observations(t: pd.DataFrame, agg: pd.DataFrame, model: str) -> list[str]:
         obs.append(
             f"**Protocol matters more than it looks.** Averaged over subsets, holding "
             f"out *repetitions* gives {fmt(rep)} but holding out *signers* gives "
-            f"{fmt(lso)} — a {abs(rep - lso):.3f} gap that is pure signer-dependence. "
-            f"Any result reported on the repetition split overstates how well the "
+            f"{fmt(lso)}, a {abs(rep - lso):.3f} gap. Part of it is familiarity "
+            f"with the signer; part is that one signer fold trains on fewer clips "
+            f"(1600 against 1920). Any result reported on the repetition split overstates how well the "
             f"model generalises to a new person."
         )
     return obs
