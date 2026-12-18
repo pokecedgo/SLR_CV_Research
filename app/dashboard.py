@@ -498,7 +498,9 @@ def tab_tradeoff(results_dir):
 
     agg = aggregate(res)
     model = st.selectbox("Model", sorted(agg.model.unique()), key="trade_model")
-    st.pyplot(tradeoff_figure(agg, model), width="stretch")
+    fig = tradeoff_figure(agg, model)
+    st.pyplot(fig, width="stretch")
+    plt.close(fig)
     st.markdown(
         '<div class="quiet">Both lines are percentages of the same kind, so they '
         "share one vertical axis. Putting them on two separate axes would let the "
