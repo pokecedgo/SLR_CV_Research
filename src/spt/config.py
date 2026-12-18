@@ -163,7 +163,6 @@ class TrainingCfg:
     grad_clip: float = 1.0
     num_workers: int = 0
     device: str = "auto"              # auto -> mps, else cuda, else cpu
-    amp: bool = False
 
 
 @dataclass
