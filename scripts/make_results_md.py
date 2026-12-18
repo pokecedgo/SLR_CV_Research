@@ -23,6 +23,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from spt.analysis import attacker_sensitivity, worst_case_attacker  # noqa: E402
+from spt.linear import MODEL_ID as LINEAR  # noqa: E402
 from spt.config import load_config  # noqa: E402
 from spt.runner import (  # noqa: E402
     aggregate,
@@ -161,6 +162,48 @@ def identity_by_region(ident: pd.DataFrame, model: str) -> list[str]:
         "These are still lower bounds: an attacker not tried here could do better."
     )
     return obs
+
+
+def average_pose_section(results: pd.DataFrame, model: str = "bigru") -> str:
+    """How much identity is in the average pose, with motion removed."""
+    defs = load_subsets()
+    d = results[(results.task == "signer_id") & results.subset.isin(list(defs))]
+    acc = d.groupby(["subset", "model"]).accuracy.mean().unstack()
+    if LINEAR not in acc or model not in acc:
+        return ""
+    networks = acc.drop(columns=LINEAR)
+    t = pd.DataFrame({"linear": acc[LINEAR], "main": acc[model],
+                      "best": networks.max(axis=1)}).dropna()
+    t["group"] = [region_group(defs[s]) for s in t.index]
+    t["points"] = [defs[s].n_points for s in t.index]
+    g = t.groupby("group")[["linear", "main", "best"]].mean()
+    names = {"hands": "Hands only", "face": "Face, no body posture",
+             "body": "With body posture"}
+    rows = "".join(
+        f"| {names[k]} | {int((t.group == k).sum())} | {g.linear[k]:.3f} | "
+        f"{g.main[k]:.3f} | {g.best[k]:.3f} |\n" for k in names if k in g.index)
+    shaped = t[t.group != "hands"]
+    beats = int((shaped.linear > shaped.main).sum())
+    reading = ""
+    if len(shaped) and beats == len(shaped):
+        reading = (
+            " On those sets signer identity can be read from average pose "
+            "alone: how a person is built and holds themselves. "
+            f"`{model}`'s lower scores there are a limit of that network and "
+            "must not be read as privacy.\n\n"
+            "One caution: anything else that stays fixed for a signer, such as "
+            "the camera angle on the day they were recorded, would look the "
+            "same to this test."
+        )
+    return (
+        "\n## Identity without motion\n\n"
+        f"`{LINEAR}` averages each clip's coordinates over time and fits a "
+        "linear classifier. It sees no motion at all.\n\n"
+        f"| Keypoints | Subsets | Average pose, linear | `{model}` | "
+        "Best network |\n|---|---:|---:|---:|---:|\n" + rows +
+        f"\nIt beats `{model}` on {beats} of the {len(shaped)} subsets that "
+        f"include body posture or the face.{reading}\n"
+    )
 
 
 def observations(t: pd.DataFrame, agg: pd.DataFrame, model: str) -> list[str]:
@@ -353,8 +396,8 @@ def main() -> int:
         )
         if id_only:
             parts.append(
-                "Adversaries trained only to identify signers, with a longer "
-                "budget than the main grid and no sign-recognition runs: "
+                "Adversaries trained only to identify signers, with no "
+                "sign-recognition runs: "
                 + ", ".join(f"`{m}`" for m in id_only) + ".\n\n"
             )
         head = ("| Subset | Pts | Weakest attacker | Strongest attacker | Gap |\n"
@@ -372,6 +415,8 @@ def main() -> int:
             "They are a lower bound on what leaks. Run `make attack` and "
             "`make baseline` before treating any of them as a privacy guarantee.\n"
         )
+
+    parts.append(average_pose_section(results))
 
     for extra, label in (
         ("analysis/ANALYSIS.md", "Confidence intervals and paired significance tests"),

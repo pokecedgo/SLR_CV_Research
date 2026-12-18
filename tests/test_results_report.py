@@ -103,3 +103,30 @@ def test_attacker_gain_is_measured_from_the_models_own_number():
 def test_recognition_cost_of_dropping_body_is_stated_not_assumed():
     assert "free privacy win" not in _observe(
         _grid({"hands_only": .21, "body_hands_no_face": .77}))
+
+
+# ------------------------------------------------------ identity without motion
+def _pose_runs(linear_body):
+    acc = {"hands_only": (42, .19, .22), "body_hands_no_face": (62, linear_body, .51)}
+    return pd.DataFrame([
+        r for s, (n, lin, net) in acc.items()
+        for model, a in ((R.LINEAR, lin), ("bigru", net))
+        for r in _rows(s, n, "signer_id", "k", "f1", [a], model=model)])
+
+
+def test_average_pose_beating_the_network_is_reported_as_a_network_limit():
+    text = R.average_pose_section(_pose_runs(linear_body=.73))
+    assert "1 of the 1 subsets" in text
+    assert "must not be read as privacy" in text
+    assert "camera angle" in text
+
+
+def test_no_conclusion_is_drawn_when_average_pose_does_not_win():
+    text = R.average_pose_section(_pose_runs(linear_body=.40))
+    assert "0 of the 1 subsets" in text
+    assert "must not be read as privacy" not in text
+
+
+def test_section_is_left_out_without_the_linear_attacker():
+    d = _pose_runs(.73)
+    assert R.average_pose_section(d[d.model == "bigru"]) == ""

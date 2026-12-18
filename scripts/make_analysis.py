@@ -95,8 +95,8 @@ def attacker_section(res: pd.DataFrame, results_dir: Path) -> str:
                 + "\nCross-entropy here uses label smoothing of 0.05, so a "
                 "perfect fit scores 0.12 of chance, not 0. An attacker at that "
                 "floor has memorised its training clips; more capacity or more "
-                "epochs cannot make it stronger, only better generalisation "
-                "can.\n")
+                "epochs cannot make it stronger. Better-scaled inputs or better "
+                "generalisation can.\n")
     return "".join(out)
 
 
