@@ -174,9 +174,10 @@ No pixels, no face, no video. Drop from 543 points to 42 and watch how much of
 the sign survives.
 """,
     "results": """
-One row per experiment. Each is a model trained from scratch on one set of
-keypoints, under one testing protocol, with one random seed. Three seeds are
-averaged so a lucky run cannot be mistaken for a real effect.
+One row per set of keypoints, testing protocol and model, averaged over its
+random seeds. The **Runs** column says how many: three for the main model, so a
+lucky run cannot be mistaken for a real effect, but only one for the slower
+models, which is why their ± is empty.
 """,
     "tradeoff": """
 The whole project in one picture. Left to right: fewer keypoints to more.
