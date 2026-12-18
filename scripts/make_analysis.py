@@ -30,7 +30,9 @@ import pandas as pd  # noqa: E402
 
 from spt.analysis import (  # noqa: E402
     attacker_sensitivity,
+    attacker_summary,
     compare_subsets,
+    matched_attackers,
     worst_case_attacker,
 )
 from spt.config import load_config  # noqa: E402
@@ -54,6 +56,48 @@ CLAIMS = [
     ("all_543", "dos_santos_75", "signer_id",
      "The full set leaks more identity than pose+hands"),
 ]
+
+
+def _attacker_table(t: pd.DataFrame) -> str:
+    return (
+        "| Attacker | Runs | Splits | Training clips | Epochs | Parameters | "
+        "Training loss / chance | Test signer-ID |\n"
+        "|---|---:|---:|---:|---:|---:|---:|---:|\n"
+        + "".join(
+            f"| `{r.model}` | {r.runs} | {r.splits} | {r.n_train:.0f} | "
+            f"{r.epochs:.0f} | {r.n_parameters / 1e6:.1f}M | "
+            f"{r.loss_vs_chance:.2f} | {r.test_acc:.3f} |\n"
+            for r in t.sort_values("test_acc", ascending=False).itertuples())
+    )
+
+
+def attacker_section(res: pd.DataFrame, results_dir: Path) -> str:
+    """What each attacker was trained on, and a like-for-like comparison."""
+    out = ["\n## Are the attackers comparable?\n\n"
+           "Not directly: the grids use different fold counts, so some "
+           "attackers trained on fewer clips than others. The worst case above "
+           "is still a valid lower bound, but the order of attackers in it is "
+           "not a ranking of architectures.\n\n",
+           _attacker_table(attacker_summary(res))]
+
+    # The ablation control is the main BiGRU on the attack grid's own folds.
+    control = results_dir / "ablations" / "results_control.csv"
+    attack = results_dir / "results_attack.csv"
+    if control.exists() and attack.exists():
+        m = matched_attackers(pd.concat(
+            [pd.read_csv(control), pd.read_csv(attack)], ignore_index=True))
+        if not m.empty:
+            out.append(
+                f"\nOn the {int(m.runs.iloc[0])} runs per attacker that share "
+                "subset, split, seed and training clips (the ablation control "
+                "is the main grid's BiGRU on the attack grid's folds):\n\n"
+                + _attacker_table(m)
+                + "\nCross-entropy here uses label smoothing of 0.05, so a "
+                "perfect fit scores 0.12 of chance, not 0. An attacker at that "
+                "floor has memorised its training clips; more capacity or more "
+                "epochs cannot make it stronger, only better generalisation "
+                "can.\n")
+    return "".join(out)
 
 
 def main() -> int:
@@ -123,6 +167,9 @@ def main() -> int:
                   f"max {sens['max_spread']:.3f} ({sens['max_spread_subset']})")
     else:
         parts.append("\n## Worst-case attacker\n\nNo identification runs found.\n")
+
+    # ------------------------------------------------- are attackers comparable
+    parts.append(attacker_section(res, results_dir))
 
     # ----------------------------------------------------- paired comparisons
     parts.append("\n## Paired comparisons\n")
