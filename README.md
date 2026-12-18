@@ -294,8 +294,10 @@ helps the training grid only; MediaPipe extraction is CPU-bound either way.
 * **New pose estimator** — implement `PoseEstimator.process_video` returning
   `(coords, mask, visibility)` and register it. Missing landmarks must be `NaN`
   with `mask=False`, never zero-filled: after normalization, zero is the shoulder
-  midpoint, so zero-filling would teach the model that an undetected hand rests
-  at the body centre.
+  midpoint, so zero-filling would hide missing data as a hand at the body
+  centre. The imputer handles gaps afterwards; see
+  [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for what it does with a hand
+  that is never detected.
 
 ---
 
