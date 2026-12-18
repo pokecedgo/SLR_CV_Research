@@ -32,3 +32,15 @@ def test_pins_carry_their_reasoning():
         assert preceding.lstrip().startswith("#"), (
             f"{pin} has no comment explaining why it is pinned"
         )
+
+
+def test_colab_installs_are_not_cut_short_by_a_comment():
+    """`!pip install a b  # why c d` never installs c or d."""
+    import json
+
+    nb = json.loads((Path(__file__).resolve().parents[1]
+                     / "notebooks/colab.ipynb").read_text())
+    for cell in nb["cells"]:
+        for line in "".join(cell["source"]).splitlines():
+            if line.startswith("!pip"):
+                assert " #" not in line, line
