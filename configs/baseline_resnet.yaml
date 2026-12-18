@@ -3,9 +3,9 @@
 #     make grid CONFIG=configs/baseline_resnet.yaml
 #
 # WHY THIS IS A REDUCED GRID
-# Measured on this machine (M-series, MPS, 3200 clips): ~20 min per run, against
-# ~2.5 min for the BiGRU. The full grid (15 subsets x 5 splits x 3 seeds = 225
-# runs) would take ~75 hours for this model alone. So the baseline runs every
+# Median training time on an M-series Mac (MPS, 3200 clips): 8 min per run,
+# against 15 s for the BiGRU. A 225-run grid (15 subsets x 5 splits x 3 seeds)
+# would take about 30 hours for this model alone. So the baseline runs every
 # subset -- the curve shape across subsets is the point -- but on one
 # leave-signers-out fold and one seed, plus the signer-ID split.
 #

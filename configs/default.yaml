@@ -4,9 +4,9 @@
 #
 # The expensive dos Santos ResNet-18 baseline runs from configs/baseline_resnet.yaml
 # on a reduced grid; both write into results/ and the plotting step merges them.
-# Measured on this machine (M-series, MPS, 3200 clips): BiGRU ~2.5 min/run,
-# Skeleton-DML+ResNet-18 ~20 min/run. Running the full grid for both would be
-# ~100 h, so the budget is spent where the curve is: every subset, every split,
+# Median training time on an M-series Mac (MPS, 3200 clips): BiGRU 15 s/run,
+# Skeleton-DML+ResNet-18 8 min/run. The same grid for the ResNet would take more
+# than a day, so the budget is spent where the curve is: every subset and split,
 # 3 seeds for the fast model, and a representative slice for the baseline.
 
 tag: "lsa64-full"
