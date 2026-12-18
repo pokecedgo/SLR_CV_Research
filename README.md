@@ -221,12 +221,15 @@ rather than confounded with the main grid's protocol.
 
 ```
 results/
-  results.csv        one row per (subset, split, model, seed) + timings, n_points
-  aggregated.csv     mean/std across seeds
-  tradeoff.csv       the table behind the main figure
-  confusion/*.npy    per-run confusion matrices
-  figures/*.png
-  run_info_*.json    per grid: config, library versions, git commit, wall time
+  results*.csv             one row per (subset, split, model, seed), one file per grid
+  aggregated_results*.csv  mean/std across seeds
+  tradeoff_results*.csv    sign vs signer-ID accuracy per subset
+  run_info_results*.json   per grid: config, library versions, git commit, wall time
+  confusion/*.npy          per-run confusion matrices (not committed)
+  verification/*.npz       per-run pair scores behind the DET curves (not committed)
+  figures/                 every figure as png, pdf and svg
+  analysis/                worst-case attacker, paired tests, overfitting curves
+  ablations/               the preprocessing ablation grids and ABLATIONS.md
 RESULTS.md           table + figures + observations generated from the numbers
 ```
 
