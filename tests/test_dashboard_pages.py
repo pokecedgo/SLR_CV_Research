@@ -34,3 +34,12 @@ def test_more_leakage_is_not_shown_as_an_improvement():
     strongest = next(m for m in _page("tab_attacker").metric if "Strongest" in m.label)
     assert strongest.delta.startswith("+")
     assert strongest.proto.color == strongest.proto.MetricColor.RED
+
+
+def test_signer_matrices_are_not_labelled_as_signs():
+    import dashboard
+
+    assert dashboard.confusion_noun(
+        "hands_only__signer_id_held_out_signs_fold1__bigru__s0") == "signer"
+    assert dashboard.confusion_noun(
+        "hands_only__leave_signers_out_fold1__bigru__s0") == "sign"

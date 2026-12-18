@@ -185,9 +185,11 @@ want to lose — the signer being identified. The best place to stand is whereve
 blue is high and orange is low.
 """,
     "confusion": """
-Which signs get mistaken for which. Each row is the true sign and each column
-what the model guessed, so a bright diagonal means it is usually right. Bright
-spots off the diagonal are pairs of signs that look alike to the model.
+Each row is the truth and each column what the model guessed, so a bright
+diagonal means it is usually right. Experiments that name the sign compare 64
+signs: bright spots off the diagonal are signs that look alike to the model.
+Experiments called `signer_id` compare the 10 people instead, and there a bright
+diagonal is the privacy risk.
 """,
 }
 
