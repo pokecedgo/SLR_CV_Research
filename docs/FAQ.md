@@ -38,3 +38,15 @@ and warns when only one has been run.
 No. It is evidence that the attackers tried could not identify people. A
 stronger attacker may still succeed, which is why every figure is phrased as a
 lower bound on leakage.
+
+**Is identity in the body or in the face?**
+Both. Hand points alone give little away: the best attacker tried averages 0.24
+over the hand-only subsets, against 0.10 for guessing. Adding upper-body points
+*or* face points raises that to about 0.9. `dos_santos_118` has no body points at
+all and ResNet-18 still names the signer 91% of the time from it.
+
+**Why didn't the bigger attack model identify people better?**
+It memorised its training clips. Its training loss is at the lowest value label
+smoothing allows, so extra size or epochs had nothing left to improve. Compare
+attackers only in the like-for-like table in `results/analysis/ANALYSIS.md`: the
+attack grid uses 3 folds and the others 5, so it also trains on fewer clips.
