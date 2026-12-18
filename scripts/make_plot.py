@@ -158,6 +158,14 @@ def _chance_line(ax, y: float, label: str):
             va="center", ha="left")
 
 
+def _averaged_over(d: pd.DataFrame) -> str:
+    """"Mean over 3 seeds", from the rows themselves rather than by assumption."""
+    n = sorted({int(c) for c in d.accuracy_count})
+    if n == [1]:
+        return "One seed, no error bars"
+    return f"Mean over {n[0] if len(n) == 1 else f'{n[0]}-{n[-1]}'} seeds"
+
+
 def main_curve(agg: pd.DataFrame, model: str, out: Path) -> None:
     """MAIN FIGURE: accuracy vs number of keypoints, one shared y-axis."""
     d = agg[agg.model == model]
@@ -212,7 +220,7 @@ def main_curve(agg: pd.DataFrame, model: str, out: Path) -> None:
         xlabel="Keypoint subset, ordered by size (number of keypoints in brackets)",
         ylabel="Accuracy",
         title="Recognising the sign vs recognising the signer",
-        subtitle=f"LSA64, {model}. Mean over 3 seeds; both series share one accuracy axis.",
+        subtitle=f"LSA64, {model}. {_averaged_over(d)}; all series share one accuracy axis.",
         title_pad=58,        # clears the subtitle and the legend row above
         subtitle_y=1.075,
     )
