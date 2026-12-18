@@ -22,7 +22,6 @@ paths:
   metadata_csv: data/metadata.csv
   keypoints_dir: data/keypoints
   results_dir: results/ablations
-  checkpoints_dir: checkpoints
   results_name: results_nonorm.csv
 
 dataset: {name: lsa64, field_order: auto, sign_labels_csv: configs/lsa64_sign_labels.csv}

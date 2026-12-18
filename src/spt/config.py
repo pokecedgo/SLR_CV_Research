@@ -64,7 +64,6 @@ class Paths:
     metadata_csv: str = "data/metadata.csv"
     keypoints_dir: str = "data/keypoints"
     results_dir: str = "results"
-    checkpoints_dir: str = "checkpoints"
     #: Filename within results_dir. Separate configs (e.g. the fast model's full
     #: grid and the ResNet baseline's reduced grid) write different files into
     #: the same directory; plotting and RESULTS.md concatenate every
