@@ -30,8 +30,15 @@ videos ──► pose/ ──► data/keypoints/*.npz ──► data.py cache �
 subset's indices assume it. Reordering silently corrupts all of them.
 
 **Missing landmarks are NaN with `mask=False`, never 0.0.** After normalisation
-zero *is* the shoulder midpoint, so zero-filling teaches a model that an
-undetected hand rests at the body centre.
+zero *is* the shoulder midpoint, so an extractor that zero-fills would hide
+missing data as a hand resting at the body centre.
+
+The imputer (`features.impute_linear`) does fill gaps later, by interpolating in
+time. A landmark never seen in a whole clip has nothing to interpolate from and
+becomes 0.0, which is exactly that body-centre value. This is common, not an edge
+case: in about two thirds of LSA64 clips one hand is never detected, usually
+because the sign is one-handed. No model receives the mask, so none can tell a
+filled hand from a real one.
 
 ## Where to add things
 
