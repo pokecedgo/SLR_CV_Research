@@ -301,6 +301,8 @@ helps the training grid only; MediaPipe extraction is CPU-bound either way.
 |---|---|
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | how the modules fit together, and two invariants not to break |
 | [`docs/GLOSSARY.md`](docs/GLOSSARY.md) | plain-language definitions of every term used in results |
+| [`docs/FAQ.md`](docs/FAQ.md) | why the study is set up the way it is |
+| [`docs/REPRODUCING.md`](docs/REPRODUCING.md) | how to regenerate any number from its config and commit |
 | [`docs/LSA64_LICENSE_NOTES.md`](docs/LSA64_LICENSE_NOTES.md) | what the dataset licence permits |
 | [`RESULTS.md`](RESULTS.md) | the numbers, figures and generated observations |
 
