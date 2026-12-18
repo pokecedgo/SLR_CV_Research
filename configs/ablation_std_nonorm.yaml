@@ -6,9 +6,12 @@
 # standardized, so the only difference is normalization -- see the header of
 # ablation_std_control.yaml for why the unstandardized pair is confounded.
 #
-# Expect signer-ID to RISE relative to ablation_std_control: position in
-# frame and apparent body size are identity cues that normalization removes.
-# The size of the rise is the identity normalization was hiding.
+# The expectation was that signer-ID would RISE relative to
+# ablation_std_control, since position in frame and apparent body size are
+# identity cues that normalization removes.
+#
+# OUTCOME: it did not. Signer-ID moved by -0.010 with both arms fitted, so the
+# privacy result is not an artefact of shoulder normalization.
 
 tag: "ablation-std-no-normalization"
 seeds: [0, 1]

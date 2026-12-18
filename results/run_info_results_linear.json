@@ -1,0 +1,18 @@
+{
+  "config_file": "configs/signer_folds.yaml",
+  "tag": "lsa64-linear",
+  "spt_version": "0.4.0",
+  "git_commit": "dd7922883fe0453074953f9e563b0bc5c5025281",
+  "uncommitted_code": false,
+  "elapsed_minutes": 1.14,
+  "n_runs": 75,
+  "seeds": [
+    0
+  ],
+  "platform": "macOS-26.5.1-arm64-arm-64bit",
+  "python": "3.11.16",
+  "torch": "2.15.0",
+  "numpy": "1.26.4",
+  "mediapipe": "0.10.21",
+  "device": "cpu"
+}
