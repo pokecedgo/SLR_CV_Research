@@ -15,14 +15,17 @@ videos ──► pose/ ──► data/keypoints/*.npz ──► data.py cache �
 | `datasets/` | corpus adapters; produce `VideoRecord`s and the metadata CSV |
 | `pose/` | pose-estimator interface + MediaPipe Holistic implementation |
 | `extract.py` | resumable, parallel extraction to one `.npz` per clip |
-| `features.py` | normalisation, derived points, imputation, resampling, trimming |
+| `config.py` | strict YAML loading; an unknown key is an error, and a test fails for any option nothing reads |
+| `features.py` | normalisation, derived points, imputation, resampling, trimming, train-fitted standardization |
 | `data.py` | one preprocessed cache for all 543 points; subsets slice it |
 | `splits.py` | the three split protocols and the leakage assertions |
 | `models/` | BiGRU, transformer, Skeleton-DML + ResNet-18 |
 | `train.py` | one training loop, one budget |
 | `runner.py` | the grid, and merging results across configs |
 | `metrics.py` | accuracy, macro-F1, top-k, EER |
-| `analysis.py` | intervals, paired tests, worst-case attacker |
+| `analysis.py` | intervals, paired tests, worst-case and like-for-like attackers, fit check |
+| `buildinfo.py` | which version the dashboard is running, for its corner badge |
+| `progress_emails.py` | reads the weekly drafts in `drafts/emails/` |
 
 ## Two invariants worth preserving
 
