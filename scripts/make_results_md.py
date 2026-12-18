@@ -23,7 +23,12 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from spt.config import load_config  # noqa: E402
-from spt.runner import aggregate, load_all_results, load_run_infos  # noqa: E402
+from spt.runner import (  # noqa: E402
+    aggregate,
+    load_all_results,
+    load_run_infos,
+    mean_and_spread,
+)
 
 
 def fmt(v, nd=3) -> str:
@@ -57,14 +62,13 @@ def build_table(agg: pd.DataFrame, model: str) -> tuple[str, pd.DataFrame]:
             "subset": subset,
             "n_points": n_points,
             "n_face": int(sel.n_face_points.iloc[0]),
-            "sign_acc_lso": a.accuracy_mean.mean() if len(a) else np.nan,
-            "sign_acc_lso_std": a.accuracy_mean.std() if len(a) > 1 else (
-                a.accuracy_std.mean() if len(a) else np.nan),
+            "sign_acc_lso": mean_and_spread(a)[0],
+            "sign_acc_lso_std": mean_and_spread(a)[1],
             "sign_f1_lso": a.macro_f1_mean.mean() if len(a) else np.nan,
-            "sign_acc_rep": b.accuracy_mean.mean() if len(b) else np.nan,
-            "sign_acc_rep_std": b.accuracy_std.mean() if len(b) else np.nan,
-            "signer_acc": c.accuracy_mean.mean() if len(c) else np.nan,
-            "signer_acc_std": c.accuracy_std.mean() if len(c) else np.nan,
+            "sign_acc_rep": mean_and_spread(b)[0],
+            "sign_acc_rep_std": mean_and_spread(b)[1],
+            "signer_acc": mean_and_spread(c)[0],
+            "signer_acc_std": mean_and_spread(c)[1],
             "signer_top3": c.top3_mean.mean() if len(c) else np.nan,
             "signer_eer": c.eer_mean.mean() if len(c) else np.nan,
         })
@@ -304,8 +308,10 @@ def main() -> int:
         + "".join(_grid_line(i) for i in infos)
         + f"- Device: `{info.get('device', results.device.iloc[0] if len(results) else '?')}`"
         f" · torch `{info.get('torch', '?')}` · mediapipe `{info.get('mediapipe', '?')}`\n"
-        f"- Every number below is a mean over the seeds of the grid(s) it comes "
-        f"from; ± is the standard deviation across them.\n"
+        f"- ± is the standard deviation across held-out splits (which signers, or "
+        f"which signs, were tested), each split first averaged over its seeds. "
+        f"Unseen-repetition accuracy has one split, so its ± is across seeds. "
+        f"No ± means a single run.\n"
     )
 
     parts.append("\n## Main figure\n")
