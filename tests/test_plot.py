@@ -31,3 +31,9 @@ def test_no_tradeoff_figure_for_a_model_with_one_task(tmp_path):
     assert not list(tmp_path.iterdir())
     P.main_curve(_agg(["signer_id", "sign_recognition"]), "m", tmp_path / "curve")
     assert (tmp_path / "curve.png").exists()
+
+
+def test_error_bars_mean_the_same_as_in_the_results_table():
+    d = pd.DataFrame({"n_points": [2, 2], "accuracy_mean": [.4, .6],
+                      "accuracy_std": [.001, .001]})
+    assert np.isclose(P._by_points(d)["std"].iloc[0], np.std([.4, .6], ddof=1))
