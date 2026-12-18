@@ -23,8 +23,8 @@ make setup        # venv on Python 3.11 + deps + face-region generation
 make download     # fetch LSA64 (reads the licence notes first — see below)
 make metadata     # path, sign_id, signer_id, repetition  ->  data/metadata.csv
 make extract      # MediaPipe Holistic over 3200 videos (~60 min, resumable)
-make grid         # main grid: BiGRU, every subset x split x 3 seeds (~4.5 h)
-make baseline     # dos Santos ResNet-18 reference baseline (~7 h)
+make grid         # main grid: BiGRU, every subset x split x 3 seeds (~1 h)
+make baseline     # dos Santos ResNet-18 reference baseline (~4 h)
 make attack       # attacker-strength study: what the BEST adversary extracts
 make signer-folds # signer-ID over 5 sign folds, for statistical power (~1 h)
 make ablations    # normalization / velocity vs a matched control
@@ -39,16 +39,18 @@ Or `make all` for the whole chain. Run `make` with no target to list everything.
 
 ### How the compute budget is split, and why
 
-Measured on an M-series Mac (MPS, 3200 clips, batch 128): **BiGRU ≈ 70 s/run**,
-**Skeleton-DML + ResNet-18 ≈ 14 min/run**. Running the full grid for both models
-would be roughly **100 hours**, so the budget is split:
+Measured on an M-series Mac (MPS, 3200 clips, batch 128): median
+training time is **15 s per BiGRU run** and **8 min per Skeleton-DML + ResNet-18
+run**. The full grid for the ResNet alone would take about **30 hours**, so the
+budget is split. Times below are runs x median training time; the wall times recorded
+in `results/run_info_results*.json` are longer.
 
 | | Subsets | Splits | Seeds | Runs | Time |
 |---|---:|---:|---:|---:|---:|
-| `configs/default.yaml` (BiGRU) | 15 | 5 | 3 | 225 | ~4.5 h |
-| `configs/baseline_resnet.yaml` (ResNet-18) | 15 | 2 | 1 | 30 | ~7 h |
+| `configs/default.yaml` (BiGRU) | 15 | 5 | 3 | 225 | ~1 h |
+| `configs/baseline_resnet.yaml` (ResNet-18) | 15 | 2 | 1 | 30 | ~4 h |
 | `configs/signer_folds.yaml` (BiGRU, signer-ID only) | 15 | 5 | 3 | 225 | ~1 h |
-| `configs/attack.yaml` (transformer + larger BiGRU, signer-ID only) | 15 | 3 | 1 | 90 | long |
+| `configs/attack.yaml` (transformer + larger BiGRU, signer-ID only) | 15 | 3 | 1 | 90 | ~2.5 h |
 
 The fast model carries the statistics (3 seeds, 3 signer folds); the published
 baseline covers **every subset** so the *shape* of the trade-off can be checked
