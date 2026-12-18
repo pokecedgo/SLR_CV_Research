@@ -224,7 +224,7 @@ def main_curve(agg: pd.DataFrame, model: str, out: Path) -> None:
         title="Recognising the sign vs recognising the signer",
         subtitle=f"LSA64, {model}. {_averaged_over(d)}; all series share one accuracy axis.",
         title_pad=58,        # clears the subtitle and the legend row above
-        subtitle_y=1.075,
+        subtitle_y=1.10,
     )
 
     if not sign.empty:
