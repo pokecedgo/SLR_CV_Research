@@ -497,7 +497,8 @@ def tab_tradeoff(results_dir):
     from spt.runner import aggregate
 
     agg = aggregate(res)
-    model = st.selectbox("Model", sorted(agg.model.unique()), key="trade_model")
+    tasks = agg.groupby("model").task.nunique()
+    model = st.selectbox("Model", sorted(tasks[tasks == 2].index), key="trade_model")
     fig = tradeoff_figure(agg, model)
     st.pyplot(fig, width="stretch")
     plt.close(fig)

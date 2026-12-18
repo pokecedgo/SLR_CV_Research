@@ -43,3 +43,9 @@ def test_signer_matrices_are_not_labelled_as_signs():
         "hands_only__signer_id_held_out_signs_fold1__bigru__s0") == "signer"
     assert dashboard.confusion_noun(
         "hands_only__leave_signers_out_fold1__bigru__s0") == "sign"
+
+
+def test_tradeoff_page_offers_only_models_with_both_tasks():
+    options = _page("tab_tradeoff").selectbox[0].options
+    assert "bigru" in options
+    assert not {"transformer", "bigru_large"} & set(options)
