@@ -366,6 +366,7 @@ def render_number_guide():
 # Tabs
 # --------------------------------------------------------------------------
 def tab_watch(cfg, subsets, kp_dir, meta_csv):
+    st.markdown("#### Watch what the model sees")
     st.markdown(explain.TAB_HELP["watch"])
     if not meta_csv.exists():
         st.info(f"No clip list yet at `{meta_csv}`. Run `make metadata`.")
@@ -454,6 +455,7 @@ def tab_watch(cfg, subsets, kp_dir, meta_csv):
 
 
 def tab_results(results_dir):
+    st.markdown("#### Every experiment")
     st.markdown(explain.TAB_HELP["results"])
     res = get_results(str(results_dir), results_fingerprint(results_dir))
     if res is None:
@@ -489,6 +491,7 @@ def tab_results(results_dir):
 
 
 def tab_tradeoff(results_dir):
+    st.markdown("#### Reading the sign against recognising the signer")
     st.markdown(explain.TAB_HELP["tradeoff"])
     res = get_results(str(results_dir), results_fingerprint(results_dir))
     if res is None:

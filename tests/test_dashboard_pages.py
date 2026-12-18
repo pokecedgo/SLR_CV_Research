@@ -49,3 +49,9 @@ def test_tradeoff_page_offers_only_models_with_both_tasks():
     options = _page("tab_tradeoff").selectbox[0].options
     assert "bigru" in options
     assert not {"transformer", "bigru_large"} & set(options)
+
+
+@pytest.mark.parametrize("call", ["tab_tradeoff", "tab_attacker", "tab_results",
+                                  "tab_confusion"])
+def test_page_opens_with_a_heading(call):
+    assert _page(call).markdown[0].value.startswith("#### ")
