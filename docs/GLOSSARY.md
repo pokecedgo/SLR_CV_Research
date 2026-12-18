@@ -47,3 +47,16 @@ result generalises.
 **±** — in `RESULTS.md`, how much a number varies between folds. Where there is
 only one fold it is the variation between seeds, and where there is one run it
 is left out.
+
+**Shoulder normalization** — moving every frame so the shoulders are centred, and
+scaling so they are one unit apart. It removes where someone stands and how large
+they appear, both of which help identify them.
+
+**Standardization** — rescaling each input so it has mean 0 and spread 1 over the
+training clips. Every clip gets the same rescaling, so differences between people
+survive. It makes inputs easier to learn from; it does not hide anything.
+
+**Chance-level loss** — the training error of a model that only guesses, equal to
+the natural log of the number of classes (2.30 for 10 signers). A model still
+near it has not learned its own training clips, and its test accuracy says
+nothing about what the inputs contain.
