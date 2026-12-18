@@ -537,7 +537,8 @@ def tab_attacker(results_dir):
         c1, c2, c3 = st.columns(3)
         c1.metric("Weakest attacker, average", f"{sens['mean_weakest']:.1%}")
         c2.metric("Strongest attacker, average", f"{sens['mean_worst_case']:.1%}",
-                  delta=f"{sens['mean_worst_case'] - sens['mean_weakest']:+.1%}")
+                  delta=f"{sens['mean_worst_case'] - sens['mean_weakest']:+.1%}",
+                  delta_color="inverse")      # more identity recovered is worse
         c3.metric("Largest gap on one subset", f"{sens['max_spread']:.1%}",
                   help=f"on {sens['max_spread_subset']}")
         st.markdown(
