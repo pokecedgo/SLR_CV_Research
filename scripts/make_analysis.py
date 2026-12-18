@@ -139,12 +139,12 @@ def main() -> int:
             "*only this much leaks*.\n\n"
         )
         head = ("| Subset | Pts | Weakest attacker | Strongest attacker | "
-                "Worst-case signer-ID | Best EER for attacker | Spread |\n"
-                "|---|---:|---|---|---:|---:|---:|\n")
+                "Best EER for attacker | Spread |\n"
+                "|---|---:|---|---|---:|---:|\n")
         body = "".join(
             f"| `{r.subset}` | {int(r.n_points)} | {r.weakest_signer_acc:.3f} "
             f"({r.weakest_attacker}) | **{r.worst_case_signer_acc:.3f}** "
-            f"({r.worst_case_attacker}) | {r.worst_case_signer_acc:.3f} | "
+            f"({r.worst_case_attacker}) | "
             f"{r.best_eer_for_attacker:.3f} | {r.spread:+.3f} |\n"
             for r in wc.itertuples()
         )
