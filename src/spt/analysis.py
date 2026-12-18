@@ -168,8 +168,18 @@ def compare_subsets(
     task: str = "sign_recognition",
     metric: str = "accuracy",
     model: str | None = None,
+    unit: str = "run",
 ) -> PairedResult | None:
-    """Paired comparison of two subsets over matching (split, seed) runs."""
+    """Paired comparison of two subsets over matching (split, seed) runs.
+
+    `unit="run"` pairs every (split, seed, model). `unit="split"` first
+    averages over seeds, so one pair is one model on one split. Seeds of the
+    same split share every training and test clip and differ only in
+    initialisation, so treating them as independent overstates the evidence;
+    the split-level test is the conservative one.
+    """
+    if unit not in ("run", "split"):
+        raise ValueError(f"unit must be 'run' or 'split', got {unit!r}")
     d = results[results.task == task]
     if model:
         d = d[d.model == model]
@@ -177,6 +187,11 @@ def compare_subsets(
     key = ["split_name", "seed", "model"]
     a = d[d.subset == subset_a].set_index(key)[metric]
     b = d[d.subset == subset_b].set_index(key)[metric]
+    if unit == "split":
+        # Average only seeds both subsets ran, so the pairing stays exact.
+        shared = a.index.intersection(b.index)
+        a, b = (x.loc[shared].groupby(level=["split_name", "model"]).mean()
+                for x in (a, b))
     common = a.index.intersection(b.index)
     if len(common) < 2:
         return None

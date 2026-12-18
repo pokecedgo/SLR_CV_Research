@@ -192,3 +192,38 @@ def test_worst_case_spread_is_zero_for_a_single_attacker():
     wc = worst_case_attacker(df)
     assert wc.iloc[0].spread == 0.0
     assert wc.iloc[0].attackers_tried == 1
+
+
+def _paired_frame(n_folds, n_seeds, effect, seed=0):
+    import pandas as pd
+
+    rng = np.random.default_rng(seed)
+    rows = []
+    for f in range(n_folds):
+        for s in range(n_seeds):
+            base = 0.5 + rng.normal(0, 0.01)
+            for sub, acc in (("a", base + effect), ("b", base)):
+                rows.append({"task": "signer_id", "model": "m", "subset": sub,
+                             "split_name": f"fold{f}", "seed": s, "accuracy": acc})
+    return pd.DataFrame(rows)
+
+
+def test_split_unit_counts_folds_not_seeds():
+    """Seeds of one fold share every test clip, so they are not independent
+    observations: 5 folds x 3 seeds is 5 pairs, not 15."""
+    df = _paired_frame(n_folds=5, n_seeds=3, effect=0.1)
+    per_run = compare_subsets(df, "a", "b", task="signer_id")
+    per_split = compare_subsets(df, "a", "b", task="signer_id", unit="split")
+    assert (per_run.n_pairs, per_split.n_pairs) == (15, 5)
+    assert per_split.diff == pytest.approx(per_run.diff)
+
+
+def test_split_unit_reports_when_there_are_too_few_folds():
+    df = _paired_frame(n_folds=5, n_seeds=3, effect=0.1)
+    assert compare_subsets(df, "a", "b", task="signer_id", unit="split").underpowered
+
+
+def test_unknown_unit_is_rejected():
+    df = _paired_frame(2, 2, 0.1)
+    with pytest.raises(ValueError, match="unit"):
+        compare_subsets(df, "a", "b", task="signer_id", unit="clip")
