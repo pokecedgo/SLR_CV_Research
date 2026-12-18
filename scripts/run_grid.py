@@ -14,9 +14,6 @@ Writes:
 from __future__ import annotations
 
 import argparse
-import json
-import platform
-import subprocess
 import sys
 import time
 from pathlib import Path
@@ -26,18 +23,8 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from spt import __version__ as __spt_version__  # noqa: E402
 
-from spt.buildinfo import build_info  # noqa: E402
 from spt.config import load_config  # noqa: E402
-from spt.runner import aggregate, run_grid, run_info_path, tradeoff_table  # noqa: E402
-
-
-def git_commit() -> str:
-    try:
-        return subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, stderr=subprocess.DEVNULL
-        ).decode().strip()
-    except Exception:
-        return "unknown"
+from spt.runner import aggregate, run_grid, tradeoff_table, write_run_info  # noqa: E402
 
 
 def main() -> int:
@@ -66,27 +53,10 @@ def main() -> int:
     if partial.exists():
         partial.unlink()
 
-    import mediapipe
-    import numpy
-    import torch
-
-    info = {
-        "config_file": args.config,
-        "tag": cfg.tag,
-        "spt_version": __spt_version__,
-        "git_commit": git_commit(),
-        "uncommitted_code": build_info().local_changes,
-        "elapsed_minutes": round(elapsed / 60, 2),
-        "n_runs": len(results),
-        "seeds": cfg.seeds,
-        "platform": platform.platform(),
-        "python": platform.python_version(),
-        "torch": torch.__version__,
-        "numpy": numpy.__version__,
-        "mediapipe": mediapipe.__version__,
-        "device": results.device.iloc[0] if len(results) else "n/a",
-    }
-    run_info_path(results_dir, cfg.paths.results_name).write_text(json.dumps(info, indent=2))
+    write_run_info(
+        results_dir, cfg, cfg.paths.results_name, results,
+        config_file=args.config, elapsed_seconds=elapsed,
+    )
 
     print(f"\n[ok] {len(results)} runs in {elapsed / 60:.1f} min")
     print(f"     {results_path}")
