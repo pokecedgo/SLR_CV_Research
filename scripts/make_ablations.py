@@ -49,6 +49,10 @@ ABLATIONS = [
      "removes the input-scale and missing-hand side effects of switching "
      "normalization off while keeping position and size, so this is the "
      "comparison that isolates normalization."),
+    ("results_control.csv", "results_std_control.csv",
+     "Standardized inputs",
+     "Every coordinate is z-scored with training statistics. Nothing is added "
+     "or removed; only the scale the network sees changes."),
 ]
 CONTROL_LABELS = {
     "results_control.csv": "normalization on, velocity on",
@@ -79,6 +83,18 @@ def interpret(r: dict) -> str:
             f"its training data (loss at {r['signer_fit']:.2f} of chance), so "
             f"the {d:+.3f} change in signer-ID measures failed training, not "
             "identity in the inputs. Do not cite it.\n\n"
+        )
+    if label == "Standardized inputs":
+        if d > 0.02:
+            return (
+                f"**{label}:** signer-ID rises by **{d:+.3f}** and sign accuracy "
+                f"moves {r['d_sign']:+.3f}. The identity was in the keypoints all "
+                "along and the unstandardized network missed it, so its signer-ID "
+                "figures understate what leaks.\n\n"
+            )
+        return (
+            f"**{label}:** signer-ID changes by {d:+.3f}; input scale was not "
+            "holding this attacker back.\n\n"
         )
     if "normalization" in label.lower():
         if d > 0.02:

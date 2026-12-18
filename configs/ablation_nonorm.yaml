@@ -10,8 +10,11 @@
 #
 # A reviewer will ask whether the privacy numbers are an artefact of that
 # choice. This config answers it by running the identical grid with
-# normalization off. Expect signer-ID to RISE; the size of the rise is the
-# amount of identity that normalization was hiding, and it belongs in the paper.
+# normalization off.
+#
+# OUTCOME: not interpretable. The signer-ID model did not fit its training data,
+# so its -0.119 must not be cited. ablation_std_nonorm.yaml is the version that
+# answers the question.
 
 tag: "ablation-no-normalization"
 seeds: [0, 1]

@@ -250,6 +250,17 @@ number. `make ablations` runs each against a **matched control** — same subset
 folds, seeds and budget, one flag changed — so the effect of each is attributable
 rather than confounded with the main grid's protocol.
 
+* **Shoulder normalization does not drive the result.** Switching it off moves
+  signer-ID by −0.010 when inputs are standardized in both arms
+  (`make ablations-std`). The first version of this test reported −0.119, but its
+  model never fitted its training data, so that number means nothing.
+* **Velocity does not either.** Removing it moves signer-ID by −0.007.
+* **Input scale does.** Standardizing the inputs raises signer-ID by 0.202 on
+  average and leaves sign accuracy unchanged.
+
+These grids use 5 subsets, 3 sign folds and 2 seeds. Sign accuracy there comes
+from a single signer fold, so treat its changes as indicative only.
+
 ---
 
 ## Output
