@@ -127,31 +127,43 @@ def main() -> int:
     # ----------------------------------------------------- paired comparisons
     parts.append("\n## Paired comparisons\n")
     parts.append(
-        "Permutation test over the matched (split, seed, model) runs, which "
-        "keeps the pairing that makes the comparison sensitive. CI is a "
-        "bootstrap over the same paired differences.\n\n"
+        "Sign-flip permutation test over matched pairs, with a bootstrap CI over "
+        "the same paired differences, at two levels:\n\n"
+        "- **Runs** pairs every (split, seed, model). Seeds of one split share "
+        "all their training and test clips, so these pairs are not independent "
+        "and this p-value is optimistic.\n"
+        "- **Splits** averages over seeds first, so one pair is one model on one "
+        "split. This is the conservative test and the one to cite. "
+        "UNDERPOWERED means there are too few splits for *any* effect to reach "
+        "p < 0.05; read the CI instead.\n\n"
     )
     rows = []
-    head = ("| Claim | Comparison | Mean A | Mean B | Difference [95% CI] | p | "
-            "Verdict |\n|---|---|---:|---:|---|---:|---|\n")
+    head = ("| Claim | Comparison | Mean A | Mean B | Difference [95% CI] | "
+            "p, runs (n) | p, splits (n) | Verdict, splits |\n"
+            "|---|---|---:|---:|---|---:|---:|---|\n")
     body = ""
     for a, b, task, claim in CLAIMS:
-        cmp = compare_subsets(res, a, b, task=task)
-        if cmp is None:
-            body += f"| {claim} | `{a}` vs `{b}` | – | – | not enough paired runs | – | – |\n"
+        runs = compare_subsets(res, a, b, task=task)
+        cmp = compare_subsets(res, a, b, task=task, unit="split")
+        if runs is None or cmp is None:
+            body += (f"| {claim} | `{a}` vs `{b}` | – | – | not enough paired "
+                     "runs | – | – | – |\n")
             continue
-        verdict = "**significant**" if cmp.significant else "not significant"
+        verdict = f"**{cmp.verdict}**" if cmp.significant else cmp.verdict
         body += (
             f"| {claim} | `{a}` vs `{b}` ({task.replace('_', ' ')}) | "
             f"{cmp.mean_a:.3f} | {cmp.mean_b:.3f} | "
             f"{cmp.diff:+.3f} [{cmp.ci_lo:+.3f}, {cmp.ci_hi:+.3f}] | "
-            f"{cmp.p_value:.4f} | {verdict} |\n"
+            f"{runs.p_value:.4f} ({runs.n_pairs}) | "
+            f"{cmp.p_value:.4f} ({cmp.n_pairs}) | {verdict} |\n"
         )
         rows.append({
             "claim": claim, "subset_a": a, "subset_b": b, "task": task,
             "mean_a": cmp.mean_a, "mean_b": cmp.mean_b, "diff": cmp.diff,
-            "ci_lo": cmp.ci_lo, "ci_hi": cmp.ci_hi, "p_value": cmp.p_value,
-            "n_pairs": cmp.n_pairs, "significant": cmp.significant,
+            "ci_lo": cmp.ci_lo, "ci_hi": cmp.ci_hi,
+            "p_splits": cmp.p_value, "n_splits": cmp.n_pairs,
+            "p_runs": runs.p_value, "n_runs": runs.n_pairs,
+            "underpowered": cmp.underpowered, "significant": cmp.significant,
         })
         print(f"[analysis] {cmp.describe()}")
     parts.append(head + body)
