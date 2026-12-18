@@ -1,42 +1,66 @@
 # Statistical analysis
-Built from 570 runs across 4 model(s): `bigru`, `bigru_large`, `skeleton_dml_resnet18`, `transformer`.
+Built from 525 runs across 4 model(s): `bigru`, `bigru_large`, `skeleton_dml_resnet18`, `transformer`.
 
 ## Worst-case attacker
 A privacy figure is a statement about one adversary. An attacker picks their own architecture, so the reportable number per subset is the **maximum** identity recovered by any model tried. Every figure below should be read as *at least this much leaks*, never *only this much leaks*.
 
-| Subset | Pts | Weakest attacker | Strongest attacker | Worst-case signer-ID | Best EER for attacker | Spread |
-|---|---:|---|---|---:|---:|---:|
-| `wrists_2` | 2 | 0.208 (skeleton_dml_resnet18) | **0.321** (bigru) | 0.321 | 0.464 | +0.113 |
-| `fingertips_10` | 10 | 0.145 (skeleton_dml_resnet18) | **0.180** (bigru) | 0.180 | 0.489 | +0.035 |
-| `one_hand_21` | 21 | 0.182 (bigru_large) | **0.202** (bigru) | 0.202 | 0.482 | +0.020 |
-| `hands_only` | 42 | 0.173 (bigru_large) | **0.217** (bigru) | 0.217 | 0.478 | +0.043 |
-| `hands_plus_shoulders` | 44 | 0.218 (bigru_large) | **0.275** (bigru) | 0.275 | 0.463 | +0.057 |
-| `body_hands_no_face` | 62 | 0.396 (transformer) | **0.768** (skeleton_dml_resnet18) | 0.768 | 0.166 | +0.371 |
-| `lab_68` | 68 | 0.417 (bigru_large) | **0.903** (skeleton_dml_resnet18) | 0.903 | 0.073 | +0.486 |
-| `dos_santos_75` | 75 | 0.495 (transformer) | **0.805** (skeleton_dml_resnet18) | 0.805 | 0.116 | +0.309 |
-| `dos_santos_80` | 80 | 0.465 (transformer) | **0.897** (skeleton_dml_resnet18) | 0.897 | 0.069 | +0.432 |
-| `bh_plus_eyebrows` | 82 | 0.477 (transformer) | **0.892** (skeleton_dml_resnet18) | 0.892 | 0.077 | +0.415 |
-| `bh_plus_eyes` | 94 | 0.469 (bigru_large) | **0.905** (skeleton_dml_resnet18) | 0.905 | 0.070 | +0.435 |
-| `bh_plus_lips` | 102 | 0.468 (transformer) | **0.940** (skeleton_dml_resnet18) | 0.940 | 0.042 | +0.472 |
-| `dos_santos_118` | 118 | 0.364 (bigru_large) | **0.914** (skeleton_dml_resnet18) | 0.914 | 0.073 | +0.550 |
-| `bh_plus_full_face` | 530 | 0.437 (bigru_large) | **0.989** (skeleton_dml_resnet18) | 0.989 | 0.009 | +0.552 |
-| `all_543` | 543 | 0.477 (bigru_large) | **0.988** (skeleton_dml_resnet18) | 0.988 | 0.011 | +0.511 |
+| Subset | Pts | Weakest attacker | Strongest attacker | Best EER for attacker | Spread |
+|---|---:|---|---|---:|---:|
+| `wrists_2` | 2 | 0.208 (skeleton_dml_resnet18) | **0.315** (bigru) | 0.465 | +0.107 |
+| `fingertips_10` | 10 | 0.145 (skeleton_dml_resnet18) | **0.180** (bigru) | 0.489 | +0.036 |
+| `one_hand_21` | 21 | 0.182 (bigru_large) | **0.201** (bigru) | 0.482 | +0.019 |
+| `hands_only` | 42 | 0.173 (bigru_large) | **0.217** (bigru) | 0.478 | +0.044 |
+| `hands_plus_shoulders` | 44 | 0.218 (bigru_large) | **0.273** (bigru) | 0.463 | +0.055 |
+| `body_hands_no_face` | 62 | 0.396 (transformer) | **0.768** (skeleton_dml_resnet18) | 0.166 | +0.371 |
+| `lab_68` | 68 | 0.417 (bigru_large) | **0.903** (skeleton_dml_resnet18) | 0.073 | +0.486 |
+| `dos_santos_75` | 75 | 0.495 (transformer) | **0.805** (skeleton_dml_resnet18) | 0.116 | +0.309 |
+| `dos_santos_80` | 80 | 0.465 (transformer) | **0.897** (skeleton_dml_resnet18) | 0.069 | +0.432 |
+| `bh_plus_eyebrows` | 82 | 0.477 (transformer) | **0.892** (skeleton_dml_resnet18) | 0.077 | +0.415 |
+| `bh_plus_eyes` | 94 | 0.469 (bigru_large) | **0.905** (skeleton_dml_resnet18) | 0.070 | +0.435 |
+| `bh_plus_lips` | 102 | 0.468 (transformer) | **0.940** (skeleton_dml_resnet18) | 0.042 | +0.472 |
+| `dos_santos_118` | 118 | 0.364 (bigru_large) | **0.914** (skeleton_dml_resnet18) | 0.073 | +0.550 |
+| `bh_plus_full_face` | 530 | 0.437 (bigru_large) | **0.989** (skeleton_dml_resnet18) | 0.009 | +0.552 |
+| `all_543` | 543 | 0.477 (bigru_large) | **0.988** (skeleton_dml_resnet18) | 0.011 | +0.511 |
 
-Across the 15 subsets with more than one adversary, swapping the attacker changes signer-ID accuracy by **0.320 on average** and up to **0.552** (`bh_plus_full_face`). Mean over subsets: 0.359 for the weakest adversary vs **0.680** for the strongest.
+Across the 15 subsets with more than one adversary, swapping the attacker changes signer-ID accuracy by **0.320 on average** and up to **0.552** (`bh_plus_full_face`). Mean over subsets: 0.359 for the weakest adversary vs **0.679** for the strongest.
 
 That spread is the headline caveat of this study: a privacy claim derived from a single model is not a property of the keypoints.
 
-## Paired comparisons
-Permutation test over the matched (split, seed, model) runs, which keeps the pairing that makes the comparison sensitive. CI is a bootstrap over the same paired differences.
+## Are the attackers comparable?
 
-| Claim | Comparison | Mean A | Mean B | Difference [95% CI] | p | Verdict |
-|---|---|---:|---:|---|---:|---|
-| A 21-point hand subset matches or beats the full 543-point set | `one_hand_21` vs `all_543` (sign recognition) | 0.966 | 0.865 | +0.101 [+0.071, +0.129] | 0.0004 | **significant** |
-| Ten fingertips match the full set | `fingertips_10` vs `all_543` (sign recognition) | 0.955 | 0.865 | +0.091 [+0.063, +0.116] | 0.0004 | **significant** |
-| Adding upper-body pose raises identity leakage | `body_hands_no_face` vs `hands_plus_shoulders` (signer id) | 0.508 | 0.262 | +0.246 [+0.218, +0.280] | 0.0000 | **significant** |
-| ...while sign accuracy is unaffected | `body_hands_no_face` vs `hands_plus_shoulders` (sign recognition) | 0.949 | 0.955 | -0.006 [-0.013, +0.000] | 0.0973 | not significant |
-| Adding the full face raises identity leakage | `bh_plus_full_face` vs `body_hands_no_face` (signer id) | 0.633 | 0.508 | +0.125 [+0.091, +0.161] | 0.0000 | **significant** |
-| Adding lips alone raises identity leakage | `bh_plus_lips` vs `body_hands_no_face` (signer id) | 0.551 | 0.508 | +0.043 [+0.021, +0.064] | 0.0009 | **significant** |
-| The full set leaks more identity than pose+hands | `all_543` vs `dos_santos_75` (signer id) | 0.687 | 0.610 | +0.077 [+0.047, +0.108] | 0.0000 | **significant** |
+Not directly: the grids use different fold counts, so some attackers trained on fewer clips than others. The worst case above is still a valid lower bound, but the order of attackers in it is not a ranking of architectures.
+
+| Attacker | Runs | Splits | Training clips | Epochs | Parameters | Training loss / chance | Test signer-ID |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `skeleton_dml_resnet18` | 15 | 1 | 2250 | 30 | 11.2M | 0.14 | 0.665 |
+| `bigru` | 225 | 5 | 2260 | 30 | 0.8M | 0.24 | 0.458 |
+| `transformer` | 45 | 3 | 1833 | 60 | 2.5M | 0.13 | 0.402 |
+| `bigru_large` | 45 | 3 | 1833 | 60 | 7.3M | 0.13 | 0.376 |
+
+On the 15 runs per attacker that share subset, split, seed and training clips (the ablation control is the main grid's BiGRU on the attack grid's folds):
+
+| Attacker | Runs | Splits | Training clips | Epochs | Parameters | Training loss / chance | Test signer-ID |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `bigru` | 15 | 3 | 1833 | 30 | 0.8M | 0.27 | 0.399 |
+| `transformer` | 15 | 3 | 1833 | 60 | 2.5M | 0.13 | 0.397 |
+| `bigru_large` | 15 | 3 | 1833 | 60 | 7.2M | 0.13 | 0.360 |
+
+Cross-entropy here uses label smoothing of 0.05, so a perfect fit scores 0.12 of chance, not 0. An attacker at that floor has memorised its training clips; more capacity or more epochs cannot make it stronger, only better generalisation can.
+
+## Paired comparisons
+Sign-flip permutation test over matched pairs, with a bootstrap CI over the same paired differences, at two levels:
+
+- **Runs** pairs every (split, seed, model). Seeds of one split share all their training and test clips, so these pairs are not independent and this p-value is optimistic.
+- **Splits** averages over seeds first, so one pair is one model on one split. This is the conservative test and the one to cite. UNDERPOWERED means there are too few splits for *any* effect to reach p < 0.05; read the CI instead.
+
+| Claim | Comparison | Mean A | Mean B | Difference [95% CI] | p, runs (n) | p, splits (n) | Verdict, splits |
+|---|---|---:|---:|---|---:|---:|---|
+| A 21-point hand subset matches or beats the full 543-point set | `one_hand_21` vs `all_543` (sign recognition) | 0.966 | 0.874 | +0.091 [+0.041, +0.141] | 0.0004 (13) | 0.0630 (5) | UNDERPOWERED (n=5, min possible p=0.062) -- CI excludes zero |
+| Ten fingertips match the full set | `fingertips_10` vs `all_543` (sign recognition) | 0.954 | 0.874 | +0.080 [+0.035, +0.125] | 0.0004 (13) | 0.0630 (5) | UNDERPOWERED (n=5, min possible p=0.062) -- CI excludes zero |
+| Adding upper-body pose raises identity leakage | `body_hands_no_face` vs `hands_plus_shoulders` (signer id) | 0.485 | 0.247 | +0.237 [+0.189, +0.303] | 0.0000 (22) | 0.0006 (12) | **significant** |
+| ...while sign accuracy is unaffected | `body_hands_no_face` vs `hands_plus_shoulders` (sign recognition) | 0.953 | 0.957 | -0.004 [-0.014, +0.006] | 0.0973 (13) | 0.7500 (5) | UNDERPOWERED (n=5, min possible p=0.062) -- CI includes zero |
+| Adding the full face raises identity leakage | `bh_plus_full_face` vs `body_hands_no_face` (signer id) | 0.628 | 0.485 | +0.143 [+0.084, +0.204] | 0.0000 (22) | 0.0011 (12) | **significant** |
+| Adding lips alone raises identity leakage | `bh_plus_lips` vs `body_hands_no_face` (signer id) | 0.549 | 0.485 | +0.064 [+0.037, +0.093] | 0.0002 (22) | 0.0015 (12) | **significant** |
+| The full set leaks more identity than pose+hands | `all_543` vs `dos_santos_75` (signer id) | 0.672 | 0.585 | +0.087 [+0.029, +0.145] | 0.0002 (22) | 0.0214 (12) | **significant** |
 
 **On interval width.** With 3 seeds a standard deviation is almost uninformative; the intervals above come from resampling the paired run differences. A difference whose CI straddles zero should not be reported as an effect, however large the point estimate.
