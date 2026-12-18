@@ -3,7 +3,9 @@
 Three things reviewers ask for that a mean ± std table does not provide:
 
 1. **Confidence intervals**, not just a standard deviation over 3 seeds. With
-   n=3 a std is almost uninformative; a bootstrap CI over the *test clips* is.
+   n=3 a std is almost uninformative; the reports bootstrap the paired
+   differences between subsets. `bootstrap_ci` and `wilson_ci` do the same for
+   a single accuracy over test clips.
 
 2. **Paired tests.** "Subset A beats subset B" needs a test that respects the
    pairing — the same folds and seeds were used for both, so an unpaired test
