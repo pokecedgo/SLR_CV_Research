@@ -22,6 +22,7 @@ from spt import __version__ as __spt_version__  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
+from spt.analysis import attacker_sensitivity, worst_case_attacker  # noqa: E402
 from spt.config import load_config  # noqa: E402
 from spt.runner import (  # noqa: E402
     aggregate,
@@ -29,6 +30,7 @@ from spt.runner import (  # noqa: E402
     load_run_infos,
     mean_and_spread,
 )
+from spt.subsets import load_subsets  # noqa: E402
 
 
 def fmt(v, nd=3) -> str:
@@ -93,6 +95,74 @@ def build_table(agg: pd.DataFrame, model: str) -> tuple[str, pd.DataFrame]:
 RESULTS_FOR_OBS: list = []
 
 
+#: Upper-body pose landmarks a subset needs before it describes posture. Two
+#: wrists or two shoulders locate the hands; they do not outline a body.
+MIN_BODY_POINTS = 5
+
+
+def region_group(subset) -> str:
+    """"hands", "face" (face but no body posture) or "body"."""
+    rc = subset.region_counts
+    if rc.get("pose", 0) >= MIN_BODY_POINTS:
+        return "body"
+    return "face" if rc.get("face", 0) > 0 else "hands"
+
+
+def identity_by_region(ident: pd.DataFrame, model: str) -> list[str]:
+    """Which body regions identity comes from, and whether that survives the
+    strongest attacker. Grouped by region content, not by subset size."""
+    defs = load_subsets()
+    t = ident[ident.subset.isin(list(defs))].copy()
+    t["group"] = [region_group(defs[s]) for s in t.subset]
+    g = t.groupby("group")
+    id_mean, sign_mean = g.signer_acc.mean(), g.sign_acc_lso.mean()
+    if "hands" not in id_mean or "body" not in id_mean:
+        return []
+
+    obs = []
+    face = ""
+    if "face" in id_mean:
+        names = ", ".join(f"`{n}`" for n in t[t.group == "face"].subset)
+        face = (f" Face points without any body posture ({names}) give "
+                f"{id_mean['face']:.3f}, so the face is a route to identity in "
+                "its own right, not just an addition to the body.")
+    obs.append(
+        f"**Hand points alone carry the least identity.** Averaged over subsets, "
+        f"signer-ID accuracy is {id_mean['hands']:.3f} for hand-only sets and "
+        f"{id_mean['body']:.3f} once {MIN_BODY_POINTS} or more upper-body pose "
+        f"landmarks are included.{face} Mean sign accuracy is "
+        f"{sign_mean['hands']:.3f} for the hand-only sets against "
+        f"{sign_mean['body']:.3f} with the body."
+    )
+
+    if not RESULTS_FOR_OBS:
+        return obs
+    wc = worst_case_attacker(RESULTS_FOR_OBS[0])
+    if wc.empty or wc.attackers_tried.max() < 2:
+        return obs
+    m = t.merge(wc, on="subset")
+    m["gain"] = m.worst_case_signer_acc - m.signer_acc
+    w = m.groupby("group")[["gain", "worst_case_signer_acc",
+                            "best_eer_for_attacker"]].mean()
+
+    def cell(group: str) -> str:
+        r = w.loc[group]
+        return (f"{r.gain:+.3f} (worst case {r.worst_case_signer_acc:.3f}, "
+                f"EER {r.best_eer_for_attacker:.3f})")
+
+    others = "; ".join(
+        f"{label} {cell(key)}" for key, label in
+        (("face", "with face but no body"), ("body", "with body posture"))
+        if key in w.index)
+    obs.append(
+        f"**What a stronger attacker adds depends on the region.** Replacing "
+        f"`{model}` with the strongest attacker tried on each subset changes "
+        f"signer-ID accuracy by {cell('hands')} on hand-only sets; {others}. "
+        "These are still lower bounds: an attacker not tried here could do better."
+    )
+    return obs
+
+
 def observations(t: pd.DataFrame, agg: pd.DataFrame, model: str) -> list[str]:
     """Derive plain observations from the numbers."""
     obs: list[str] = []
@@ -154,83 +224,7 @@ def observations(t: pd.DataFrame, agg: pd.DataFrame, model: str) -> list[str]:
                 f"{id_delta:+.3f}."
             )
 
-        # Where does the identity actually come from? Group subsets by which
-        # body regions they contain, not by size.
-        try:
-            from spt.subsets import load_subsets
-
-            defs = load_subsets()
-            tiers: dict[str, list] = {"hands": [], "face_no_body": [], "body": []}
-            for r in ident.itertuples():
-                sub = defs.get(r.subset)
-                if sub is None:
-                    continue
-                rc = sub.region_counts
-                n_pose, n_face = rc.get("pose", 0), rc.get("face", 0)
-                if n_pose >= 5:
-                    tiers["body"].append(r.signer_acc)
-                elif n_face > 0:
-                    tiers["face_no_body"].append(r.signer_acc)
-                else:
-                    tiers["hands"].append(r.signer_acc)
-
-            if tiers["hands"] and tiers["body"]:
-                hands_m = float(np.mean(tiers["hands"]))
-                body_m = float(np.mean(tiers["body"]))
-                face_txt = (
-                    f" Subsets with face but no body posture sit in between at "
-                    f"{np.mean(tiers['face_no_body']):.3f}."
-                    if tiers["face_no_body"] else ""
-                )
-                obs.append(
-                    f"**Identity lives in body posture, not in the hands.** Averaged "
-                    f"over subsets, signer-ID accuracy is {hands_m:.3f} for "
-                    f"hand-dominant sets but {body_m:.3f} once five or more "
-                    f"upper-body pose landmarks are included — roughly "
-                    f"{body_m / hands_m:.1f}x higher, against a {id_chance:.3f} "
-                    f"chance level.{face_txt} Sign accuracy barely moves across the "
-                    f"same boundary, so dropping body posture is close to a free "
-                    f"privacy win."
-                )
-        except Exception:
-            pass
-
-        # Does the privacy advantage survive a stronger adversary? This is the
-        # difference between a real result and an artefact of a weak model.
-        try:
-            from spt.analysis import worst_case_attacker
-
-            wc = worst_case_attacker(RESULTS_FOR_OBS[0]) if RESULTS_FOR_OBS else None
-            if wc is not None and not wc.empty and wc.attackers_tried.max() >= 2:
-                from spt.subsets import load_subsets
-
-                defs = load_subsets()
-                hands, body = [], []
-                for r in wc.itertuples():
-                    sub = defs.get(r.subset)
-                    if sub is None:
-                        continue
-                    (body if sub.region_counts.get("pose", 0) >= 5 else hands).append(r)
-                if hands and body:
-                    h_shift = float(np.mean([r.spread for r in hands]))
-                    b_shift = float(np.mean([r.spread for r in body]))
-                    h_worst = float(np.mean([r.worst_case_signer_acc for r in hands]))
-                    b_worst = float(np.mean([r.worst_case_signer_acc for r in body]))
-                    h_eer = float(np.mean([r.best_eer_for_attacker for r in hands]))
-                    b_eer = float(np.mean([r.best_eer_for_attacker for r in body]))
-                    obs.append(
-                        f"**The hand-only privacy advantage survives a stronger "
-                        f"attacker; the body-based sets collapse under one.** "
-                        f"Swapping to the strongest adversary tried raises identity "
-                        f"recovery by only {h_shift:+.3f} on hand-dominant subsets "
-                        f"(worst case {h_worst:.3f}, EER {h_eer:.3f}) but by "
-                        f"{b_shift:+.3f} once body pose is present (worst case "
-                        f"{b_worst:.3f}, EER {b_eer:.3f}). A result that barely moves "
-                        f"when the adversary improves is a property of the data; one "
-                        f"that moves a lot was a property of the weaker model."
-                    )
-        except Exception:
-            pass
+        obs += identity_by_region(ident, model)
 
         # Best privacy/utility ratio.
         cand = valid.dropna(subset=["signer_acc"]).copy()

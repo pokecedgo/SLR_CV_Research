@@ -44,3 +44,62 @@ def test_spread_falls_back_to_seeds_for_a_single_split():
 def test_one_run_has_no_spread():
     agg = aggregate(pd.DataFrame(_rows("s", 2, "signer_id", "k", "f1", [.4])))
     assert np.isnan(mean_and_spread(agg)[1])
+
+
+# ------------------------------------------------------------- observations
+def _grid(signer, *, model="bigru", sign=0.93):
+    """`signer` maps subset name -> signer-ID accuracy."""
+    from spt.subsets import load_subsets
+
+    defs, rows = load_subsets(), []
+    for name, acc in signer.items():
+        s = defs[name]
+        kw = {"model": model, "n_face": s.region_counts.get("face", 0)}
+        rows += _rows(name, s.n_points, "sign_recognition", "leave_signers_out",
+                      "leave_signers_out_fold1", [sign], **kw)
+        rows += _rows(name, s.n_points, "signer_id", "signer_id_held_out_signs",
+                      "f1", [acc], **kw)
+    return pd.DataFrame(rows)
+
+
+def _observe(df, model="bigru"):
+    agg = aggregate(df)
+    R.RESULTS_FOR_OBS[:] = [df]
+    return "\n".join(R.observations(R.build_table(agg, model)[1], agg, model))
+
+
+def test_face_only_leakage_is_not_described_as_in_between():
+    """dos_santos_118 has no body points; ResNet-18 still reads 91% from it."""
+    text = _observe(_grid({"hands_only": .21, "body_hands_no_face": .77,
+                           "dos_santos_118": .91}))
+    assert "in between" not in text
+    assert "not in the hands" not in text
+    assert "0.910" in text
+
+
+def test_hand_group_contains_only_hand_subsets():
+    from spt.subsets import load_subsets
+
+    defs = load_subsets()
+    assert R.region_group(defs["hands_only"]) == "hands"
+    assert R.region_group(defs["hands_plus_shoulders"]) == "hands"
+    assert R.region_group(defs["dos_santos_118"]) == "face"
+    assert R.region_group(defs["body_hands_no_face"]) == "body"
+    assert R.region_group(defs["bh_plus_lips"]) == "body"
+
+
+def test_attacker_gain_is_measured_from_the_models_own_number():
+    """Not from the weakest attacker, which may be a third model entirely."""
+    df = pd.concat([
+        _grid({"hands_only": .20, "body_hands_no_face": .50}),
+        _grid({"hands_only": .21, "body_hands_no_face": .80}, model="strong"),
+        _grid({"hands_only": .05, "body_hands_no_face": .10}, model="weak"),
+    ])
+    text = _observe(df)
+    assert "+0.010" in text and "+0.300" in text
+    assert "+0.160" not in text and "+0.700" not in text
+
+
+def test_recognition_cost_of_dropping_body_is_stated_not_assumed():
+    assert "free privacy win" not in _observe(
+        _grid({"hands_only": .21, "body_hands_no_face": .77}))
