@@ -216,6 +216,16 @@ The split now supports k-fold over signs (5 folds × 3 seeds = 15 pairs, floor
 **UNDERPOWERED** rather than "not significant", so a floor can never again be
 read as a null result.
 
+Seeds are not independent evidence either: three seeds on one fold share every
+training and test clip. `ANALYSIS.md` therefore also averages over seeds and
+tests at **split** level, and takes its verdict from that. The signer-ID
+comparisons hold up there. The sign-accuracy ones rest on five splits, where the
+floor is 0.0625, so they are reported as underpowered with their intervals.
+
+A second bug of the same family: the original single split *is* fold 1 of the
+five, so for a while those 45 runs were counted twice. `load_all_results` now
+drops a run that two grids both recorded.
+
 ### Confounds that are measured, not assumed
 
 Shoulder normalization removes position and apparent size; velocity channels add
