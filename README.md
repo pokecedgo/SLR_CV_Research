@@ -26,6 +26,7 @@ make extract      # MediaPipe Holistic over 3200 videos (~60 min, resumable)
 make grid         # main grid: BiGRU, every subset x split x 3 seeds (~2 h)
 make baseline     # dos Santos ResNet-18 reference baseline (~4 h)
 make attack       # attacker-strength study: what the BEST adversary extracts
+make linear-attack # identity from average pose alone, no motion (~1 min, CPU)
 make ablations    # normalization / velocity vs a matched control
 make ablations-std # the normalization ablation with standardized inputs
 make analysis     # worst-case attacker, CIs, paired significance tests
@@ -200,8 +201,18 @@ data.
 
 Those limits are not simply size. A BiGRU with nine times the parameters and
 twice the epochs fits its training clips almost perfectly and identifies signers
-no better than the small one on the same folds. What made ResNet-18 stronger is
-how it generalises, so "we trained a bigger model" is not evidence of privacy.
+no better than the small one on the same folds, so "we trained a bigger model" is
+not evidence of privacy.
+
+They are mostly **input scale**. The differences in build between two people are
+small next to the coordinates themselves, and the BiGRU largely ignores them.
+Z-scoring each coordinate (`features.standardize`), with nothing else changed,
+lifts the same BiGRU from 0.47 to 0.76 on body and hands and from 0.62 to 0.96 on
+all 543 points. Hand-only sets barely move, 0.19 to 0.22.
+
+It does not even take a network. `make linear-attack` averages each clip's
+coordinates over time, which removes all motion, and fits a linear classifier. It
+reaches 0.73 on body and hands and 0.99 on all 543 points, level with ResNet-18.
 
 So the reportable figure per subset is the **maximum** identity recovered by any
 adversary tried — never the mean, which would average a 0.46 attacker with a
