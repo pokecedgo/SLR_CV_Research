@@ -26,6 +26,13 @@ from .writer import CITE, LIVE_SLOTS, NEEDS, SLOTS, round_slot, slot_section
 SECTIONS = {"abstract": "Abstract", "introduction": "Introduction",
             "related_work": "Related Work", "methods": "Methods", "results": "Results",
             "discussion": "Discussion", "limitations": "Limitations"}
+#: Numbered headings inside a section, by the paragraph they stand above.
+SUBHEADS = {"related_work.recognition": "Choosing Keypoints for Sign Recognition",
+            "related_work.privacy": "Hiding Who Is Signing", "methods.data": "Dataset",
+            "methods.pipeline": "Keypoints and Models", "methods.tests": "How We Test",
+            "methods.subsets": "Keypoint Subsets"}
+FRONT = {"authors": "", "affiliation": "", "keywords": "Sign Language Recognition, Keypoints, "
+         "Pose Estimation, Signer Identification, Privacy"}
 AI_DRAFT, EDITED, APPROVED = "ai_draft", "edited", "approved"
 TITLE = "How Many Keypoints Recognise a Sign, but Not the Signer?"
 
@@ -43,6 +50,11 @@ class Paper:
     @property
     def locked(self) -> list[str]:
         return self.d["locked"]
+
+    @property
+    def front(self) -> dict:
+        """Authors, affiliation and keywords. Never sent to the AI."""
+        return FRONT | self.d.get("front", {})
 
     def is_locked(self, round_id: str) -> bool:
         return round_id in self.locked
@@ -122,7 +134,7 @@ class Paper:
         if v is None:
             raise ValueError(f"there is no version {n}")
         before = self.d
-        self.d = copy.deepcopy(v)
+        self.d = copy.deepcopy(v) | {"front": before.get("front", {})}
         for f in self.d["findings"]:         # do not pop old cards up again
             if f["status"] == "new":
                 f["status"] = "dismissed"
@@ -251,6 +263,10 @@ class Paper:
         self.d["title"] = title.strip() or TITLE
         self._save()
 
+    def set_front(self, **fields: str) -> None:
+        self.d["front"] = self.front | {k: v.strip() for k, v in fields.items() if k in FRONT}
+        self._save()
+
     # ------------------------------------------------------------ findings
     def answer_finding(self, finding_id: str, add: bool) -> None:
         f = next(x for x in self.d["findings"] if x["id"] == finding_id)
@@ -367,7 +383,26 @@ def tex(text: str) -> str:
     return "".join(out)
 
 
-def to_latex(paper: Paper, library: Library) -> str:
+def _tex_table(t: dict) -> str:
+    row = lambda cells: " & ".join(tex(c) for c in cells) + r" \\"          # noqa: E731
+    return "\n".join([
+        "\n\\begin{table}[t]", f"\\caption{{{tex(t['caption'])}}}", "\\centering\\small",
+        "\\setlength{\\tabcolsep}{3pt}",
+        "\\begin{tabularx}{\\columnwidth}{@{}Xrrrr@{}}", "\\toprule", row(t["head"]),
+        "\\midrule", *[row(r) for r in t["rows"]], "\\midrule", row(t["foot"]),
+        "\\bottomrule", "\\end{tabularx}", "\\end{table}", ""])
+
+
+def _tex_figure(f: dict) -> str:
+    return ("\n\\begin{figure}[t]\n\\centering\n"
+            f"\\includegraphics[width=\\columnwidth]{{figures/{f['name']}.png}}\n"
+            f"\\caption{{{tex(f['caption'])}}}\n\\end{{figure}}\n")
+
+
+def to_latex(paper: Paper, library: Library, rounds: list[Round] = (), figs=()) -> str:
+    """Two columns, like the page in the app. `rounds` are the locked-in ones."""
+    from .paper_page import results_table
+
     def body(text: str) -> str:
         out, at = [], 0
         for m in CITE.finditer(text):
@@ -380,24 +415,37 @@ def to_latex(paper: Paper, library: Library) -> str:
         out.append(tex(text[at:]))
         return "".join(out).replace(NEEDS, r"\needssource{}")
 
+    def block(p: dict) -> str:
+        sub = f"\\subsection{{{SUBHEADS[p['slot']]}}}\n" if p["slot"] in SUBHEADS else ""
+        mark = "% AI draft: rewrite in your own words\n" if p["status"] == AI_DRAFT else ""
+        return sub + mark + body(p["text"])
+
+    front = paper.front
+    abstract = "\n\n".join(block(p) for p in paper.section("abstract"))
     out = [
-        "% Exported from the research studio. Compiles on Overleaf with pdfLaTeX.\n"
-        "\\documentclass[11pt]{article}\n\\usepackage[utf8]{inputenc}\n"
-        "\\usepackage[T1]{fontenc}\n\\usepackage[margin=1in]{geometry}\n"
-        "\\usepackage{xcolor}\n\\usepackage[round]{natbib}\n\\usepackage{hyperref}\n\n"
+        "% Exported from the research studio. For Overleaf with pdfLaTeX.\n"
+        "\\documentclass[10pt,twocolumn,a4paper]{article}\n\\usepackage[utf8]{inputenc}\n"
+        "\\usepackage[T1]{fontenc}\n\\usepackage{mathptmx}\n"
+        "\\usepackage[margin=2cm,columnsep=0.8cm]{geometry}\n"
+        "\\usepackage{xcolor,graphicx,booktabs,tabularx}\n\\usepackage[round]{natbib}\n"
+        "\\usepackage{hyperref}\n\n"
         "% Marks a claim that still needs a paper from your Sources tab.\n"
         "\\newcommand{\\needssource}{\\textcolor{red}{[needs source]}}\n\n"
-        f"\\title{{{tex(paper.d['title'])}}}\n\\author{{}}\n\\date{{\\today}}\n\n"
-        "\\begin{document}\n\\maketitle\n"]
+        "\\begin{document}\n\\twocolumn[{%\n\\begin{center}\n"
+        f"{{\\Large\\bfseries {tex(paper.d['title'])}\\par}}\n\\vspace{{1.2em}}\n"
+        f"{{\\large {tex(front['authors'])}\\par}}\n{{\\itshape {tex(front['affiliation'])}"
+        "\\par}\n\\end{center}\n\\vspace{1em}\n"
+        "\\noindent\\begin{tabular}{@{}p{0.11\\textwidth}p{0.85\\textwidth}@{}}\n"
+        f"Keywords: & {tex(front['keywords'])} \\\\[6pt]\nAbstract: & {abstract} \\\\\n"
+        "\\end{tabular}\n\\vspace{2em}}]\n"]
     for name, title in SECTIONS.items():
         ps = paper.section(name)
-        if not ps:
+        if name == "abstract" or not ps:
             continue
-        text = "\n\n".join(
-            ("% AI draft: rewrite in your own words\n" if p["status"] == AI_DRAFT else "")
-            + body(p["text"]) for p in ps)
-        out.append(f"\n\\begin{{abstract}}\n{text}\n\\end{{abstract}}\n" if name == "abstract"
-                   else f"\n\\section{{{title}}}\n{text}\n")
+        out.append(f"\n\\section{{{title}}}\n" + "\n\n".join(block(p) for p in ps) + "\n")
+        if name == "results" and rounds:
+            out.append(_tex_table(results_table(list(rounds))))
+        out += [_tex_figure(f) for f in figs if f["section"] == name]
     if _cited(paper, library):
         out.append("\n\\bibliographystyle{plainnat}\n\\bibliography{references}\n")
     out.append("\n\\end{document}\n")
@@ -430,10 +478,15 @@ def _bib_name(name: str) -> str:
     return tex(f"{last}, {first}" if first and "," not in name else name)
 
 
-def export_zip(paper: Paper, library: Library) -> bytes:
-    """main.tex + references.bib, ready for Overleaf's "Upload project"."""
+def export_zip(paper: Paper, library: Library, rounds: list[Round] = ()) -> bytes:
+    """main.tex, references.bib and the figures, for Overleaf's "Upload project"."""
+    from .paper_page import figures
+
+    figs = figures(list(rounds))
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("main.tex", to_latex(paper, library))
+        z.writestr("main.tex", to_latex(paper, library, rounds, figs))
         z.writestr("references.bib", to_bibtex(library))
+        for f in figs:
+            z.writestr(f"figures/{f['name']}.png", f["png"])
     return buf.getvalue()

@@ -297,14 +297,19 @@ Runs on your computer — no login, no hosting. A navigation bar across the top
 has one page per section:
 
 * **Rounds** — one round (one dataset + one keypoint subset) as an animated flow
-  chart, with a report card under it. Start a new round here.
+  chart, with a report card under it. A guide at the top says what to do next and
+  puts a green check on every type that has enough rounds (targets: `plan` in
+  `configs/studio/settings.yaml`).
 * **Trade-off** — every round on one curve, with the chance level and the sweet
   spot. The original figure is at the bottom of the page.
 * **Sources** — the only papers the draft may cite.
-* **Research paper** — a living draft built from the rounds you lock in.
+* **Research paper** — a living draft built from the rounds you lock in, shown as
+  two-column A4 pages with numbered sections, a results table and figures.
+  Switch to Edit to change words. "Save as PDF" opens the browser's print window.
 * **Glossary** — every technical word in plain language.
-* **Progress emails** — the weekly drafts in `drafts/emails/`. Nothing is sent
-  from here.
+* **Progress emails** — the weekly drafts in `drafts/emails/`, previewed as a
+  finished email with pictures to screenshot or download. Pictures are drawn from
+  result tables and a generic figure, never from a video. Nothing is sent from here.
 
 Under **More**:
 

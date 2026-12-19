@@ -20,7 +20,7 @@ import yaml
 
 __all__ = [
     "ProgressEmail", "load_all", "save", "mark_sent", "schedule",
-    "next_unsent", "progress_summary",
+    "next_unsent", "progress_summary", "place_pictures",
     "STATUS_DRAFT", "STATUS_SENT", "STATUS_SCAFFOLD",
 ]
 
@@ -48,6 +48,8 @@ class ProgressEmail:
     sent_at: str = ""
     #: Short note on what this week is *meant* to cover, for scaffolds.
     covers: str = ""
+    #: Pictures chosen for this email. None means "use the suggested ones".
+    pictures: list[str] | None = None
     path: Path | None = field(default=None, repr=False)
 
     @property
@@ -77,6 +79,8 @@ class ProgressEmail:
             "sent_at": self.sent_at,
             "covers": self.covers,
         }
+        if self.pictures is not None:
+            meta["pictures"] = list(self.pictures)
         front = yaml.safe_dump(meta, sort_keys=False, allow_unicode=True).strip()
         return f"---\n{front}\n---\n\n{self.body.strip()}\n"
 
@@ -109,6 +113,7 @@ def _parse(path: Path) -> ProgressEmail | None:
         cc=str(meta.get("cc", "") or ""),
         sent_at=str(meta.get("sent_at", "") or ""),
         covers=str(meta.get("covers", "") or ""),
+        pictures=meta.get("pictures"),
         path=path,
     )
 
@@ -162,3 +167,22 @@ def progress_summary(mails: list[ProgressEmail], today: dt.date | None = None) -
         "overdue": sum(1 for m in mails
                        if not m.is_sent and m.date < today and m.status == STATUS_DRAFT),
     }
+
+
+def place_pictures(body: str, near: dict[str, str]) -> list[tuple[str, str]]:
+    """The email as ("text", paragraph) and ("picture", name) parts, in order.
+
+    Each picture goes after the first paragraph that has its `near` words, or
+    just before the sign-off when no paragraph mentions it.
+    """
+    paras = [p.strip() for p in re.split(r"\n\s*\n", body.strip()) if p.strip()]
+    end = next((i for i, p in enumerate(paras) if p.startswith("Best,")), len(paras))
+    flat = [re.sub(r"\s+", " ", p).lower() for p in paras]
+    after: dict[int, list[str]] = {}
+    for name, words in near.items():
+        at = next((i for i, p in enumerate(flat[:end]) if words.lower() in p), end - 1)
+        after.setdefault(at, []).append(name)
+    parts = [("picture", n) for n in after.get(-1, [])]
+    for i, p in enumerate(paras):
+        parts += [("text", p), *(("picture", n) for n in after.get(i, []))]
+    return parts

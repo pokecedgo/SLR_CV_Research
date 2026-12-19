@@ -49,8 +49,10 @@ SLOTS = {
                         "compared with the sources."),
     "limitations.main": ("limitations", "What these results cannot show."),
 }
-#: Rewritten whenever a round is locked or unlocked. The rest is written once.
-LIVE_SLOTS = ("abstract.main", "methods.subsets", "results.overview", "discussion.main")
+#: Rewritten whenever a round is locked or unlocked, because each one says which or
+#: how many rounds are included. The rest is written once.
+LIVE_SLOTS = ("abstract.main", "introduction.question", "methods.subsets", "results.overview",
+              "discussion.main", "limitations.main")
 
 
 def round_slot(round_id: str) -> str:

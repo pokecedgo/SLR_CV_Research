@@ -1,0 +1,8 @@
+.desk { background:#e4e7eb; border-radius:8px; padding:26px 0; overflow:hidden; }
+.holder { margin:0 auto; }
+.desk .sheet { box-shadow:0 1px 3px rgba(16,21,28,.25); margin-bottom:26px; }
+.desk .sheet:last-child { margin-bottom:0; }
+.bar { display:flex; align-items:center; justify-content:space-between; gap:1rem;
+  margin:0 0 .6rem; color:var(--soft); font-size:.92rem; flex-wrap:wrap; }
+.bar button { border:1px solid #b9c0c9; background:#fff; border-radius:6px; padding:.35rem .9rem;
+  color:var(--ink); } .bar button:hover { border-color:var(--sign); color:var(--sign); }

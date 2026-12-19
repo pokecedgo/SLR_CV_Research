@@ -1,4 +1,4 @@
-"""The three animated pieces: flow chart, report card and trade-off curve.
+"""The drawn pieces: flow chart, report card, trade-off curve and paper pages.
 
 Each is a few hundred lines of plain JavaScript in assets/, with no library.
 Data goes in as JSON and the scripts put it on the page as text, never as HTML.
@@ -6,20 +6,17 @@ Data goes in as JSON and the scripts put it on the page as text, never as HTML.
 
 from __future__ import annotations
 
-import json
-from functools import lru_cache
 from pathlib import Path
 
 import streamlit as st
 
 from spt import layout
+from spt.studio.body import BONES, body_points, kept_points
 from spt.studio.glossary import tip
 from spt.studio.live import DONE
 from spt.studio.rounds import (
     Round, compare, pct, previous_round, sentence, strongest_note, verdict, why_it_matters,
 )
-from spt.studio.store import CONFIG_DIR
-from spt.subsets import load_subsets
 
 ASSETS = Path(__file__).with_name("assets")
 
@@ -46,39 +43,26 @@ STEP_TEXT = {
               "The shape of that curve is the paper’s main result."),
 }
 
-# Lines of the drawn figure, as pairs of keypoint numbers.
-_P, _L, _R = layout.POSE_START, layout.LHAND_START, layout.RHAND_START
-_FINGERS = [(0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 8), (9, 10), (10, 11),
-            (11, 12), (13, 14), (14, 15), (15, 16), (0, 17), (17, 18), (18, 19), (19, 20),
-            (5, 9), (9, 13), (13, 17)]
-_BODY = [(11, 12), (11, 13), (13, 15), (12, 14), (14, 16), (11, 23), (12, 24), (23, 24),
-         (23, 25), (25, 27), (24, 26), (26, 28)]
-BONES = ([[_P + a, _P + b] for a, b in _BODY]
-         + [[s + a, s + b] for s in (_L, _R) for a, b in _FINGERS])
 
-
-def _register(name: str):
+def _register(name: str, *more_css: str):
     read = lambda f: (ASSETS / f).read_text(encoding="utf-8")        # noqa: E731
     return st.components.v2.component(
         f"studio_{name}", html="", js=read("common.js") + read(f"{name}.js"),
-        css=read("common.css") + read(f"{name}.css"))
+        css="".join(read(f"{n}.css") for n in ("common", name, *more_css)))
 
 
 _flow, _card, _curve = (_register(n) for n in ("flow", "card", "curve"))
+_PAGE_CSS = (ASSETS / "paper.css").read_text(encoding="utf-8")
+_pages = _register("paper", "paper_screen")
 
 
-@lru_cache(maxsize=1)
+def paper_pages(doc: dict, marks: bool, key: str = "paper_pages") -> None:
+    """The draft as A4 pages. The page styles go along for the PDF window."""
+    _pages(key=key, data=doc | {"marks": marks, "css": _PAGE_CSS})
+
+
 def _body() -> dict:
-    body = json.loads((CONFIG_DIR / "body_layout.json").read_text())
-    pts = body["points"]
-    (ax, ay), (bx, by) = pts[_P + 11], pts[_P + 12]
-    # One extra point some sets add: the middle of the chest, between the shoulders.
-    return {"points": [*pts, [(ax + bx) / 2, (ay + by) / 2]]}
-
-
-def kept_points(subset: str) -> list[int]:
-    s = load_subsets().get(subset)
-    return [*s.indices, *([layout.N_TOTAL] if s.derived else [])] if s else []
+    return {"points": body_points()}
 
 
 def _text(subset: str) -> dict:

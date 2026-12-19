@@ -33,6 +33,7 @@ import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
 import explain  # noqa: E402
+import studio.mail as mail  # noqa: E402
 import studio.pages as studio  # noqa: E402
 from spt import layout  # noqa: E402
 from spt.config import load_config  # noqa: E402
@@ -110,17 +111,6 @@ CSS = f"""
       white-space: nowrap;
   }}
   .ladder td.hit {{ color: {SIGNAL}; font-weight: 600; }}
-
-  /* Outlook-ish mail chrome */
-  .mail-head {{ border:1px solid {RULE}; border-radius:3px; padding:.75rem .9rem;
-                background:{PAPER}; margin-bottom:.7rem; }}
-  .mail-row {{ display:flex; gap:.8rem; padding:.18rem 0; font-size:.9rem; }}
-  .mail-k {{ width:4.2rem; color:{INK_SOFT}; flex-shrink:0; }}
-  .mail-v {{ color:{INK}; }}
-  .mail-flag {{ background:#fff6e8; border-left:3px solid {RISK}; color:{INK};
-                padding:.6rem .8rem; font-size:.86rem; margin-bottom:.7rem; }}
-  .mail-sent {{ background:#eef6ee; border-left:3px solid {SUPPORT}; color:{INK};
-                padding:.6rem .8rem; font-size:.86rem; margin-bottom:.7rem; }}
 
   /* Streamlit's own Deploy button: say what it does before someone clicks it. */
   [data-testid="stAppDeployButton"] {{ position: relative; }}
@@ -632,116 +622,6 @@ def tab_attacker(results_dir):
     )
 
 
-def tab_emails():
-    """Outlook-style composer and archive for the weekly supervisor updates.
-
-    Drafting only. There is no send path, no SMTP, no network call -- "Mark as
-    sent" records that *you* sent it from your own mail client.
-    """
-    import datetime as dt
-
-    from spt import progress_emails as pe
-
-    st.markdown("#### Weekly progress emails to your professor")
-    mails = pe.load_all()
-    if not mails:
-        st.info("No drafts yet in `drafts/emails/`.")
-        return
-
-    summary = pe.progress_summary(mails)
-    due = pe.next_unsent(mails)
-
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Weekly updates", summary["total"])
-    c2.metric("Sent", summary["sent"])
-    c3.metric("Ready to send", summary["ready"])
-    c4.metric("Not written yet", summary["scaffold"])
-
-    if summary["overdue"]:
-        st.warning(f"{summary['overdue']} draft(s) past their date and not yet sent.")
-
-    st.markdown(
-        '<div class="quiet">This is a drafting tool. Nothing is emailed from here — '
-        "“Mark as sent” just records that you sent it yourself. Copy the text into "
-        "Outlook and read it before it goes.</div>",
-        unsafe_allow_html=True,
-    )
-
-    left, right = st.columns([1, 2.4])
-
-    with left:
-        st.markdown("**Inbox**")
-        labels = []
-        for m in mails:
-            icon = "✓" if m.is_sent else ("✎" if m.status == pe.STATUS_DRAFT else "·")
-            labels.append(f"{icon}  Week {m.week} — {m.date.strftime('%d %b')}")
-        default = mails.index(due) if due in mails else 0
-        choice = st.radio("Week", range(len(mails)), index=default,
-                          format_func=lambda i: labels[i], label_visibility="collapsed")
-        mail = mails[choice]
-
-    with right:
-        if mail.is_scaffold:
-            st.markdown(
-                f'<div class="mail-flag">Not written yet — outline only. '
-                f"Generated for real in the week of "
-                f"{mail.date.strftime('%d %B %Y')}, from whatever has actually "
-                f"happened by then.</div>",
-                unsafe_allow_html=True,
-            )
-        elif mail.is_sent:
-            st.markdown(
-                f'<div class="mail-sent">Sent {mail.sent_at.replace("T", " ")}</div>',
-                unsafe_allow_html=True,
-            )
-
-        st.markdown(
-            f"""
-<div class="mail-head">
-  <div class="mail-row"><span class="mail-k">To</span><span class="mail-v">{mail.to}</span></div>
-  <div class="mail-row"><span class="mail-k">Cc</span><span class="mail-v">{mail.cc or "—"}</span></div>
-  <div class="mail-row"><span class="mail-k">Subject</span><span class="mail-v"><strong>{mail.subject}</strong></span></div>
-  <div class="mail-row"><span class="mail-k">Date</span><span class="mail-v">{mail.date.strftime("%A, %d %B %Y")}</span></div>
-</div>
-""",
-            unsafe_allow_html=True,
-        )
-
-        edited = st.text_area("Message", value=mail.body.strip(), height=430,
-                              label_visibility="collapsed", key=f"body_{mail.week}")
-
-        b1, b2, b3, b4 = st.columns([1, 1, 1, 2])
-        if b1.button("Save draft", key=f"save_{mail.week}"):
-            mail.body = edited
-            if mail.status == pe.STATUS_SCAFFOLD and edited.strip() != mail.body.strip():
-                mail.status = pe.STATUS_DRAFT
-            pe.save(mail)
-            st.success(f"Saved to {mail.path.relative_to(REPO_ROOT)}")
-
-        if b2.button("Copy for Outlook", key=f"copy_{mail.week}"):
-            st.session_state[f"show_copy_{mail.week}"] = True
-
-        if not mail.is_sent:
-            if b3.button("Mark as sent", key=f"sent_{mail.week}",
-                         disabled=mail.is_scaffold):
-                mail.body = edited
-                pe.mark_sent(mail)
-                st.success(f"Recorded as sent {dt.date.today().isoformat()}.")
-                st.rerun()
-        else:
-            b3.button("Already sent", key=f"re_{mail.week}", disabled=True)
-
-        b4.markdown(
-            f'<div class="quiet" style="padding-top:.5rem">{len(edited.split())} words'
-            f'{" · " + mail.covers if mail.covers else ""}</div>',
-            unsafe_allow_html=True,
-        )
-
-        if st.session_state.get(f"show_copy_{mail.week}"):
-            st.code(f"Subject: {mail.subject}\n\n{edited.strip()}\n", language=None)
-            st.caption("Select all and copy, then paste into Outlook.")
-
-
 def confusion_noun(stem: str) -> str:
     """What one row of a confusion matrix is, from its run's file name."""
     return "signer" if "__signer_id_" in stem else "sign"
@@ -936,7 +816,7 @@ def main() -> None:
         tab_confusion(results_dir)
 
     def emails():
-        tab_emails()
+        mail.emails_page(results_dir)
 
     page = {
         "rounds": st.Page(rounds, title="Rounds", url_path="rounds", default=True),

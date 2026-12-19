@@ -39,10 +39,14 @@ Nothing above imports `studio/`, so the experiment cannot depend on it.
 | `studio/sources.py` | paper lookup, live title checks, search, the source library |
 | `studio/writer.py` | what may be sent to the AI, what is checked on return, cost and cap |
 | `studio/paper.py` | locks, paragraphs, versions, diffs, Markdown / LaTeX / BibTeX export |
+| `studio/paper_page.py` | the draft as a laid-out paper: headings, results table, figures, references |
+| `studio/pictures.py` | pictures for the emails and the paper, from saved results only |
+| `studio/plan.py` | the round guide: how many rounds are enough, and what is next |
+| `studio/body.py` | the generic figure and which points each set keeps |
 | `studio/glossary.py` | the one glossary behind every tooltip |
 | `studio/store.py` | settings, `.env`, and the git-ignored `research/` folder |
 
-The pages are in `app/studio/`; the three animated pieces are plain JavaScript in
+The pages are in `app/studio/`; the drawn pieces are plain JavaScript in
 `app/studio/assets/`.
 
 ## Two invariants worth preserving
@@ -70,6 +74,8 @@ filled hand from a real one.
 | add a model | `models/`, then register it |
 | add a split protocol | `splits.py` + a leakage assertion + a test |
 | add a metric | `metrics.py`, then surface it in `runner.RESULT_COLUMNS` |
+| change how many rounds are enough, or the suggested types | `plan` in `configs/studio/settings.yaml` |
+| add a picture for the weekly emails | `PICTURES` in `src/spt/studio/pictures.py` |
 | add a tooltip or glossary word | `configs/studio/glossary.yaml` |
 | change when the traffic light turns green | `configs/studio/settings.yaml` |
 | change preprocessing | `features.py`, and add an ablation config |
