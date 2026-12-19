@@ -293,25 +293,79 @@ charts manufacture or conceal a crossover, and the crossover is the finding.
 make dashboard        # http://localhost:8501
 ```
 
-Local files only — no login, no hosting, no network calls. A navigation bar
-across the top has one page per section:
+Runs on your computer — no login, no hosting. A navigation bar across the top
+has one page per section:
+
+* **Rounds** — one round (one dataset + one keypoint subset) as an animated flow
+  chart, with a report card under it. A guide at the top says what to do next and
+  puts a green check on every type that has enough rounds (targets: `plan` in
+  `configs/studio/settings.yaml`).
+* **Trade-off** — every round on one curve, with the chance level and the sweet
+  spot. The original figure is at the bottom of the page.
+* **Sources** — the only papers the draft may cite.
+* **Research paper** — a living draft built from the rounds you lock in, shown as
+  two-column A4 pages with numbered sections, a results table and figures.
+  Switch to Edit to change words. "Save as PDF" opens the browser's print window.
+* **Glossary** — every technical word in plain language.
+* **Progress emails** — the weekly drafts in `drafts/emails/`, previewed as a
+  finished email with pictures to screenshot or download. Pictures are drawn from
+  result tables and a generic figure, never from a video. Nothing is sent from here.
+
+Under **More**:
 
 * **Overview** — the headline answer and how to read the numbers.
 * **Watch a signer** — pick a clip and a subset, scrub frame by frame or render
   an animation showing *only* that subset's points. This is the fastest way to
   see what a 42-point or 2-point representation actually retains.
-* **Trade-off** — the main figure, rebuilt live.
 * **Signer exposure** — the worst-case attacker per subset: the number a privacy
   claim must be based on.
 * **All results** — the full table, filterable, downloadable.
 * **Confusions** — per-run confusion matrices.
-* **Progress emails** — the weekly drafts in `drafts/emails/`. Nothing is sent
-  from here.
 
 The bottom-right corner shows the version of the code the page is running. It
 turns orange when the code on disk is newer: Streamlit keeps the `spt` package
 it imported at start-up, so a dashboard left running needs a restart to pick up
 changes.
+
+### The research studio
+
+Rounds, Trade-off, Sources, Research paper and Glossary are a layer on top of the
+study. They read finished results and never change a split, a model or a metric.
+
+**Setup.** AI drafting needs an Anthropic API key. Either export
+`ANTHROPIC_API_KEY`, or copy `.env.example` to `.env` and fill it in. Without a
+key everything still works: the draft is written from plain templates instead.
+
+**A round.** *Quick check* runs one split and one seed (about a minute) and cannot
+go into the paper. *Full round* runs every split and seed in `configs/default.yaml`.
+Both save to `results/rounds/`, apart from the study's main results. The same
+thing from a terminal: `make round SUBSET=fingertips_10 PRESET=quick`.
+
+**Locking in.** "Lock in this round" adds it to the paper, rewrites the sections
+it affects, then searches Semantic Scholar, arXiv and the ACL Anthology for
+related papers. A paragraph you have edited or approved is never overwritten; a
+newer version is offered beside it. Unlocking takes the round out again.
+
+**Citations.** The draft can only cite papers in Sources. Anything else becomes
+`[needs source]`. A paper is added automatically only if it has a DOI, arXiv ID
+or ACL ID, its link opens a page with exactly that title, it is peer reviewed or
+in a recognised arXiv category, and its topic matches the round. Otherwise it
+waits under "Suggested, needs my review".
+
+**What leaves this computer.** To Anthropic: round scores, study settings, subset
+names, source titles and abstracts, and draft paragraphs you have edited or
+approved. To the three paper sites: generic search words and paper IDs. Never
+videos, frames or keypoint files; `check_payload` in `src/spt/studio/writer.py`
+refuses them. Training runs without any API key in its environment.
+
+**Cost.** The estimate is shown next to the lock button. An update that could pass
+the monthly cap is not sent. Change the cap and model under "AI settings" on the
+Research paper page.
+
+**Where things are kept.** Settings, traffic-light cut-offs and tooltip wording
+are in `configs/studio/`. Your draft, its versions, your sources and the spending
+log are in `research/`, which git ignores because this repository is public. That
+also means GitHub is not a backup of your draft.
 
 ---
 

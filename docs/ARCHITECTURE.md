@@ -26,6 +26,28 @@ videos ──► pose/ ──► data/keypoints/*.npz ──► data.py cache �
 | `analysis.py` | intervals, paired tests, worst-case and like-for-like attackers, fit check |
 | `buildinfo.py` | which version the dashboard is running, for its corner badge |
 | `progress_emails.py` | reads the weekly drafts in `drafts/emails/` |
+| `studio/` | the research studio, a read-only layer over finished results (below) |
+
+### The studio layer
+
+Nothing above imports `studio/`, so the experiment cannot depend on it.
+
+| Module | Responsibility |
+|---|---|
+| `studio/rounds.py` | finished results as rounds; verdicts, comparisons, plain sentences |
+| `studio/live.py` | starts `scripts/run_round.py` and turns grid output into step states |
+| `studio/sources.py` | paper lookup, live title checks, search, the source library |
+| `studio/writer.py` | what may be sent to the AI, what is checked on return, cost and cap |
+| `studio/paper.py` | locks, paragraphs, versions, diffs, Markdown / LaTeX / BibTeX export |
+| `studio/paper_page.py` | the draft as a laid-out paper: headings, results table, figures, references |
+| `studio/pictures.py` | pictures for the emails and the paper, from saved results only |
+| `studio/plan.py` | the round guide: how many rounds are enough, and what is next |
+| `studio/body.py` | the generic figure and which points each set keeps |
+| `studio/glossary.py` | the one glossary behind every tooltip |
+| `studio/store.py` | settings, `.env`, and the git-ignored `research/` folder |
+
+The pages are in `app/studio/`; the drawn pieces are plain JavaScript in
+`app/studio/assets/`.
 
 ## Two invariants worth preserving
 
@@ -52,4 +74,8 @@ filled hand from a real one.
 | add a model | `models/`, then register it |
 | add a split protocol | `splits.py` + a leakage assertion + a test |
 | add a metric | `metrics.py`, then surface it in `runner.RESULT_COLUMNS` |
+| change how many rounds are enough, or the suggested types | `plan` in `configs/studio/settings.yaml` |
+| add a picture for the weekly emails | `PICTURES` in `src/spt/studio/pictures.py` |
+| add a tooltip or glossary word | `configs/studio/glossary.yaml` |
+| change when the traffic light turns green | `configs/studio/settings.yaml` |
 | change preprocessing | `features.py`, and add an ablation config |

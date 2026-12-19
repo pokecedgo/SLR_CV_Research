@@ -1,0 +1,40 @@
+.controls { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; margin-bottom:.4rem; }
+.lbl { color:var(--soft); font-size:.92rem; }
+.chip { border:1px solid #b9c0c9; background:var(--canvas); border-radius:5px; padding:.25rem .7rem; }
+.chip[aria-pressed="true"] { background:var(--ink); border-color:var(--ink); color:#fff; }
+.switch { display:inline-flex; align-items:center; gap:.5rem; border:0; background:none;
+  margin-left:1rem; padding:.25rem 0; }
+.switch i { width:36px; height:20px; border-radius:10px; background:#b9c0c9; position:relative;
+  transition:background .2s; }
+.switch i::after { content:""; position:absolute; left:2px; top:2px; width:16px; height:16px;
+  border-radius:50%; background:#fff; transition:transform .2s; }
+.switch[aria-checked="true"] i { background:var(--ink); }
+.switch[aria-checked="true"] i::after { transform:translateX(16px); }
+.plot { position:relative; min-height:470px; } .plot svg { display:block; }
+.plot text { font-family:inherit; fill:var(--soft); font-size:12px; }
+.plot .axn { fill:var(--ink); font-size:15px; font-weight:600; } .plot .axt { font-size:11.5px; }
+.plot .endlbl { font-size:12.5px; fill:var(--ink); }
+.grid { stroke:#eceff2; } .sweet { fill:#0aac23; opacity:.11; }
+.plot .sweetlbl { fill:#006c10; font-weight:600; font-size:13px; }
+.signline, .wholine { fill:none; stroke-width:2.5; stroke-linejoin:round; }
+.signline { stroke:var(--sign); } .wholine { stroke:var(--who); }
+.strongline { fill:none; stroke:var(--who); stroke-width:1.5; stroke-dasharray:2 4; }
+.chance { stroke:#5a626e; stroke-width:1.3; stroke-dasharray:7 5; }
+.hair { stroke:#8a929d; opacity:0; } .hit { fill:transparent; outline:none; }
+.mk { transform-box:fill-box; transform-origin:center; }
+.mk.pop { animation:pt .45s cubic-bezier(.3,1.6,.5,1) var(--d) backwards; }
+@keyframes pt { 0% { transform:scale(0); } }
+.ring { fill:none; stroke-width:2; transform-box:fill-box; transform-origin:center;
+  animation:ring 1.4s ease-out 3 var(--d) both; }
+@keyframes ring { 0% { transform:scale(.4); opacity:1; } 100% { transform:scale(2.6); opacity:0; } }
+.plot .newlbl { font-weight:600; fill:var(--ink); }
+.mini { position:absolute; width:264px; background:var(--canvas); border:1px solid #b9c0c9;
+  border-radius:8px; padding:.7rem .8rem; pointer-events:none; opacity:0; transition:opacity .12s;
+  box-shadow:0 8px 24px rgba(16,21,28,.14); }
+.row + .row { border-top:1px solid var(--rule); margin-top:.6rem; padding-top:.6rem; }
+.t { font-weight:600; } .t i { display:inline-block; width:.75rem; height:.75rem; border-radius:50%;
+  margin-right:.45rem; }
+.s { font-size:.83rem; color:var(--soft); }
+.v { display:flex; align-items:baseline; gap:.35rem; font-size:.83rem; color:var(--soft); }
+.v b { font-size:1.5rem; color:var(--ink); border-bottom:3px solid var(--sign); line-height:1.15; }
+.v b.who { border-color:var(--who); margin-left:.7rem; } .empty { color:var(--soft); }
