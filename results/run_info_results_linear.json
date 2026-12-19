@@ -2,7 +2,7 @@
   "config_file": "configs/signer_folds.yaml",
   "tag": "lsa64-linear",
   "spt_version": "0.4.0",
-  "git_commit": "dd7922883fe0453074953f9e563b0bc5c5025281",
+  "git_commit": "ef354177a712f723556e3ac5736882a4bcb26ca4",
   "uncommitted_code": false,
   "elapsed_minutes": 1.14,
   "n_runs": 75,

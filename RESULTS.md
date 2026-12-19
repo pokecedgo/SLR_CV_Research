@@ -4,7 +4,7 @@ LSA64 (64 signs × 10 signers × 5 repetitions = 3200 clips), MediaPipe Holistic
 - Runs: **600** across 15 subsets, 5 models and 5 grid(s):
   - `lsa64-full` (configs/default.yaml): 225 runs, 3 seed(s), 995.73 min · commit `648c994c77`
   - `lsa64-attack` (configs/attack.yaml): 90 runs, 1 seed(s), 1188.39 min · commit `19f9c62c86`
-  - `lsa64-linear` (configs/signer_folds.yaml): 75 runs, 1 seed(s), 1.14 min · commit `dd7922883f`
+  - `lsa64-linear` (configs/signer_folds.yaml): 75 runs, 1 seed(s), 1.14 min · commit `ef354177a7`
   - `lsa64-baseline-resnet` (configs/baseline_resnet.yaml): 30 runs, 1 seed(s), 1677.96 min · commit `9acac50ee7`
   - `lsa64-signer-folds` (configs/signer_folds.yaml): 225 runs, 3 seed(s), 64.99 min · commit `42b54b43d8`
 - Device: `mps` · torch `2.15.0` · mediapipe `0.10.21`

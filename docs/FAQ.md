@@ -58,3 +58,42 @@ smoothing allows, so extra size or epochs had nothing left to improve. Rescaling
 the inputs did help, a lot: see `results/ablations/ABLATIONS.md`. Compare
 attackers only in the like-for-like table in `results/analysis/ANALYSIS.md`: the
 attack grid uses 3 folds and the others 5, so it also trains on fewer clips.
+
+**Why does one comparison say UNDERPOWERED instead of "not significant"?**
+Because with too few test splits, no result could ever pass. This study was bitten
+by it: signer-ID first had one split and 3 seeds, so 3 paired runs, and the
+smallest p-value that test can give is about 0.25. A gap of +0.30 still came back
+"not significant". Signer-ID now uses 5 folds. The sign-accuracy comparisons also
+rest on 5 splits, where the floor is 0.0625, so read their intervals instead.
+
+**Why not count every seed as separate evidence?**
+Three seeds on one fold share all their training and test clips. `ANALYSIS.md`
+averages over seeds first and takes its verdict from the splits.
+
+**Why were 45 runs dropped?**
+The first signer-ID split is also fold 1 of the five, so two grids recorded the
+same 45 runs. `load_all_results` keeps one copy.
+
+**Why does the main figure have one y-axis?**
+Both lines are accuracies from 0 to 1. With two separate axes you could slide one
+line up or down and make them cross wherever you like, and where they cross is the
+whole point.
+
+**How was the order of the LSA64 file names worked out?**
+Files are called `NNN_NNN_NNN.mp4` and the download has no README. But there are
+64 signs, 10 signers and 5 repetitions, so counting the different values in each
+position shows which is which: `sign_signer_repetition`. Every sign and signer pair
+is then checked for exactly 5 clips. Set `dataset.field_order` to override it.
+
+**Why is the ResNet-18 grid so much smaller?**
+Time. It takes about 8 minutes per run against 15 seconds for the BiGRU, so the
+full grid would take about 30 hours. It covers every subset, on one fold and one
+seed. Its rows have no error bars because there is nothing to average, not because
+the error is small.
+
+**Is the ResNet-18 an exact copy of the dos Santos model?**
+The image encoding is. The rest is a port: LSA64 is not one of that paper's four
+datasets, and it is trained with cross-entropy instead of metric learning so every
+model gets the same budget. The top of
+[`skeleton_dml_resnet.py`](../src/spt/models/skeleton_dml_resnet.py) lists every
+difference.

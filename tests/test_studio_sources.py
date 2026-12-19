@@ -31,6 +31,7 @@ def found(monkeypatch):
         monkeypatch.setattr(S, name, lambda *a, _n=name, **k:
                             list(hits) if _n == "search_arxiv" else [])
     monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    monkeypatch.setattr(S, "record_semantic_scholar", lambda ps, k="": [None] * len(ps))
     monkeypatch.setattr(S, "verify", lambda s: replace(s, checked="2026-01-01T00:00:00"))
     return hits
 

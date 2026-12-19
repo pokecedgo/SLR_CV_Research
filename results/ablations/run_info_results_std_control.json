@@ -1,7 +1,7 @@
 {
   "config_file": "configs/ablation_std_control.yaml",
   "tag": "ablation-std-control",
-  "git_commit": "a0babd566c6d4b34984c78b126c24c16c5021e49",
+  "git_commit": "d7b06c1d53594b0800a0e225eafca39c12724171",
   "elapsed_minutes": 15.88,
   "n_runs": 40,
   "seeds": [

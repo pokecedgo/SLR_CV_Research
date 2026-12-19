@@ -14,7 +14,7 @@ import time
 import unicodedata
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 import requests
@@ -108,13 +108,15 @@ def _surname(name: str) -> str:
 
 
 # -------------------------------------------------------------------- network
-def _get(url: str, *, params=None, headers=None, tries: int = 4, timeout: int = 30):
-    """GET with patience for "too many requests". Other errors are not retried."""
+def _get(url: str, *, params=None, headers=None, tries: int = 4, timeout: int = 30,
+         ask: dict | None = None):
+    """GET (or POST `ask`) with patience for "too many requests". Other errors are
+    not retried."""
     host = url.split("/")[2]
     for attempt in range(tries):
         try:
-            r = requests.get(url, params=params, headers=UA | (headers or {}),
-                             timeout=timeout)
+            r = requests.request("POST" if ask else "GET", url, params=params, json=ask,
+                                 headers=UA | (headers or {}), timeout=timeout)
         except requests.RequestException as e:
             raise LookupFailed(f"Could not reach {host}. Check the internet "
                                "connection.") from e
@@ -304,6 +306,15 @@ def search_semantic_scholar(query: str, n: int, api_key: str = "") -> list[Sourc
     return out
 
 
+def record_semantic_scholar(papers: list[Source], api_key: str = "") -> list[dict | None]:
+    """What Semantic Scholar has on these exact papers, by ID, in one request."""
+    ids = [f"ACL:{s.acl}" if s.acl else f"DOI:{s.doi}" if s.doi else f"ARXIV:{s.arxiv}"
+           for s in papers]
+    return _get("https://api.semanticscholar.org/graph/v1/paper/batch",
+                params={"fields": "title,venue,abstract,externalIds,publicationTypes"},
+                headers={"x-api-key": api_key} if api_key else None, ask={"ids": ids}).json()
+
+
 # ---------------------------------------------------------------- live checks
 def verify(candidate: Source) -> Source:
     """Open the paper's own record and return it, if the title is the same.
@@ -336,6 +347,60 @@ def verify(candidate: Source) -> Source:
     live.abstract = live.abstract or candidate.abstract
     live.checked = now()
     return live
+
+
+def with_record(s: Source, record: dict | None) -> Source:
+    """Fill a missing abstract, and swap a preprint for its published version.
+
+    Only from a record with the same title. A DOI is followed to the registry;
+    without one, the record must name a conference or journal venue.
+    """
+    if not record or normal_title(record.get("title") or "") != normal_title(s.title):
+        return s
+    s = replace(s, abstract=s.abstract or _clean(record.get("abstract")))
+    if s.peer_reviewed:
+        return s
+    doi = (record.get("externalIds") or {}).get("DOI", "")
+    if doi and not _ARXIV_DOI.search(doi):
+        try:
+            live = verify(replace(s, doi=doi))
+        except LookupFailed:
+            return s
+        return replace(live, relevance=s.relevance, found_for=s.found_for,
+                       arxiv_category=s.arxiv_category, why_not_added=s.why_not_added)
+    venue = _clean(record.get("venue"))
+    if venue and "arxiv" not in venue.lower() and \
+            "Conference" in (record.get("publicationTypes") or []):
+        return replace(s, venue=venue, peer_reviewed=True)
+    return s
+
+
+def check_suggestions(library: Library, api_key: str = "") -> list[str]:
+    """Open every unchecked suggestion's link and complete its record.
+
+    Returns what went wrong, in words for the user. A paper whose link fails
+    stays in the list, unchecked, with the reason.
+    """
+    problems, done = [], []
+    for old in [s for s in library.suggested if not s.checked]:
+        try:
+            live = verify(old)
+        except LookupFailed as e:
+            old.why_not_added = [str(e)]
+            problems.append(f"“{old.title}”: {e}")
+            continue
+        done.append((old, replace(live, relevance=old.relevance, found_for=old.found_for,
+                                  why_not_added=old.why_not_added)))
+    try:
+        records = record_semantic_scholar([new for _, new in done], api_key) if done else []
+    except LookupFailed as e:
+        # Left unchecked, so the next check asks again for what is missing.
+        problems.append(f"Semantic Scholar: {e}")
+        records = []
+    for (old, new), record in zip(done, records):
+        library.suggested[library.suggested.index(old)] = with_record(new, record)
+    library.save()
+    return problems
 
 
 def lookup(text: str) -> Source:
@@ -558,4 +623,6 @@ def find_papers(r, colour: str, settings: dict, library: Library,
             p.relevance = why
             if library.suggest(p, reasons):
                 suggested.append(p)
+    if suggested:
+        check_suggestions(library, api_key)     # a failed check shows on its card
     return {"added": added, "suggested": suggested, "problems": problems}

@@ -37,6 +37,7 @@ Nothing above imports `studio/`, so the experiment cannot depend on it.
 | `studio/rounds.py` | finished results as rounds; verdicts, comparisons, plain sentences |
 | `studio/live.py` | starts `scripts/run_round.py` and turns grid output into step states |
 | `studio/sources.py` | paper lookup, live title checks, search, the source library |
+| `studio/review.py` | the short review of each suggested paper, and which ones earn the sticker |
 | `studio/writer.py` | what may be sent to the AI, what is checked on return, cost and cap |
 | `studio/paper.py` | locks, paragraphs, versions, diffs, Markdown / LaTeX / BibTeX export |
 | `studio/paper_page.py` | the draft as a laid-out paper: headings, results table, figures, references |

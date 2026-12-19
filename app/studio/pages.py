@@ -18,6 +18,7 @@ from spt.studio import live, paper as paper_mod, paper_page as layout_mod, sourc
 from spt.studio.glossary import load_glossary, tip_text
 from spt.studio.paper import AI_DRAFT, APPROVED, SECTIONS, Paper
 from spt.studio.plan import Kind, advice, kinds, next_step
+from spt.studio.review import Review, best_first
 from spt.studio.rounds import ROUNDS_DIR, Round, load_rounds, pct
 from spt.studio.sources import AUTO, ME, Library, LookupFailed, Source
 from spt.studio.store import STATE_DIR, load_settings, read_json, save_setting, write_json
@@ -43,6 +44,26 @@ CSS = """<style>
   .pbody { max-width:78ch; line-height:1.5; }
   .psec { font-size:1.35rem; font-weight:600; border-bottom:1px solid #dfe3e8;
     padding-bottom:.25rem; margin-top:1.2rem; }
+  .sticker { float:right; margin:.15rem .3rem .5rem 1rem; padding:.34rem .8rem .36rem .62rem;
+    position:relative; overflow:hidden; transform:rotate(2.5deg); white-space:nowrap;
+    font-weight:650; font-size:.92rem; color:#3b2500; background:#ffcf3f;
+    border:3px solid #fff; border-radius:11px 11px 11px 4px;
+    box-shadow:0 0 0 1px #d9a514, 0 2px 5px rgba(59,37,0,.28);
+    animation:sticker-glow 2.4s ease-in-out infinite; }
+  .sticker::before { content:"★"; margin-right:.35em; }
+  .sticker::after { content:""; position:absolute; inset:0 auto 0 0; width:42%;
+    background:linear-gradient(100deg, transparent, rgba(255,255,255,.85), transparent);
+    transform:translateX(-120%); animation:sticker-shine 2.4s ease-in-out infinite; }
+  @keyframes sticker-glow { 50% { background:#ffe07a;
+    box-shadow:0 0 0 1px #d9a514, 0 2px 5px rgba(59,37,0,.2), 0 0 18px 5px rgba(255,190,20,.75); } }
+  @keyframes sticker-shine { 35%, 100% { transform:translateX(340%); } }
+  @media (prefers-reduced-motion: reduce) { .sticker, .sticker::after { animation:none; } }
+  @media (max-width:640px) { .sticker { float:none; display:inline-block; margin:.2rem 0 .6rem; } }
+  .preview { clear:right; border-left:3px solid #dfe3e8; padding:.05rem 0 .05rem .9rem;
+    margin:.7rem 0 .5rem; max-width:78ch; line-height:1.5; }
+  .preview.strong { border-color:#e0a800; } .preview b { font-weight:600; }
+  .preview ul { margin:.2rem 0 .35rem; padding-left:1.1rem; }
+  .preview li { margin:.12rem 0; } .preview p { margin:.2rem 0; }
   .st-key-guide [class*="st-key-kind_"] button { min-height:4.1rem; padding:.3rem .4rem; }
   .st-key-guide [class*="st-key-kind_"] button * { white-space:normal; overflow:visible;
     text-overflow:clip; line-height:1.25; }
@@ -420,9 +441,13 @@ def sources_page(results_dir: Path) -> None:
     if msg := st.session_state.pop("source_msg", None):
         st.success(msg)
 
-    waiting = library.suggested
-    tabs = st.tabs([f"In your sources ({len(library.sources)})",
-                    f"Suggested, needs my review ({len(waiting)})"])
+    waiting = best_first(library.suggested)
+    strong = sum(r.strong for _, r in waiting)
+    labels = [f"In your sources ({len(library.sources)})",
+              f"Suggested, needs my review ({len(waiting)})"
+              + (f" :material/star: {strong}" if strong else "")]
+    # The counts are in the labels, so a change makes new tabs: reopen the one in use.
+    tabs = st.tabs(labels, default=labels[st.session_state.get("sources_tab", 0)])
     cited = {k for name in SECTIONS for p in paper.section(name)
              for k in writer.cited_keys(p["text"])}
     with tabs[0]:
@@ -437,6 +462,7 @@ def sources_page(results_dir: Path) -> None:
                               "last locked-in round."):
             with st.spinner("Searching. This takes about 20 seconds…"):
                 found = search_papers(mine[-1], library, settings)
+            st.session_state["sources_tab"] = 1
             st.session_state["source_msg"] = (
                 f"Added {len(found['added'])} and suggested {len(found['suggested'])}."
                 + "".join(f" Not searched: {p}" for p in found["problems"]))
@@ -444,8 +470,33 @@ def sources_page(results_dir: Path) -> None:
         if not waiting:
             st.caption("Nothing to review. Papers appear here after you lock in a round, when "
                        "they look useful but did not pass every check.")
-        for i, s in enumerate(waiting):
-            _suggestion_card(s, i, library, settings)
+        else:
+            _review_notes(waiting, strong, paper, library)
+        for i, (s, r) in enumerate(waiting):
+            _suggestion_card(s, r, i, library, settings)
+
+
+def _review_notes(waiting: list, strong: int, paper: Paper, library: Library) -> None:
+    gaps = sum(p["text"].count(writer.NEEDS) for name in SECTIONS for p in paper.section(name))
+    st.markdown((f"**{strong} of {len(waiting)}** could well go in your paper. They come first "
+                 "and have a sticker." if strong else
+                 "None of these is a strong fit yet. Each one has a short review.")
+                + (f" Your draft still has **{gaps}** {'spot' if gaps == 1 else 'spots'} marked "
+                   "[needs source]." if gaps else ""))
+    st.caption("A sticker means: close to your question, peer-reviewed, link checked. The reviews "
+               "come from fixed rules that read the title and abstract. Read a paper yourself "
+               "before you cite it.")
+    unchecked = sum(not s.checked for s, _ in waiting)
+    if unchecked and st.button(f"Check {unchecked} unchecked "
+                               f"{'paper' if unchecked == 1 else 'papers'}",
+                               icon=":material/fact_check:", help="Opens each link, and looks for "
+                               "a missing abstract or a peer-reviewed version."):
+        with st.spinner("Opening the links…"):
+            problems = src.check_suggestions(
+                library, os.environ.get("SEMANTIC_SCHOLAR_API_KEY", ""))
+        st.session_state["sources_tab"] = 1
+        st.session_state["source_msg"] = " ".join(["Finished checking.", *problems])
+        st.rerun()
 
 
 def _add_by_reference(ref: str, library: Library, settings: dict) -> None:
@@ -494,17 +545,34 @@ def _source_card(s: Source, library: Library, cited: bool, wanted: bool) -> None
                 st.rerun()
 
 
-def _suggestion_card(s: Source, i: int, library: Library, settings: dict) -> None:
+STICKER = '<div class="sticker">Strong fit for your paper</div>'
+
+
+def _review_text(r: Review) -> str:
+    """The review under a suggestion: what it brings, where, what to check."""
+    items = "".join(f"<li>{html.escape(x)}</li>" for x in r.good)
+    where = f"<p><b>Where it could go:</b> {', '.join(r.where)}.</p>" if r.where else ""
+    watch = f"<p><b>Watch out:</b> {html.escape(' '.join(r.watch))}</p>" if r.watch else ""
+    return (f'<div class="preview {r.level}"><p><b>Review: {r.verdict}.</b></p>'
+            f'<ul>{items}</ul>{where}{watch}</div>')
+
+
+def _suggestion_card(s: Source, r: Review, i: int, library: Library, settings: dict) -> None:
     with st.container(border=True):
         why = " ".join(s.why_not_added)
-        st.html(_source_text(s) + f'<p class="pbody">{html.escape(src.first_sentences(s.abstract))}'
-                f'</p><p class="pbody"><b>Why it wasn’t added for you:</b> {html.escape(why)}</p>')
+        st.html((STICKER if r.strong else "") + _source_text(s)
+                + f'<p class="pbody">{html.escape(src.first_sentences(s.abstract))}</p>'
+                + _review_text(r)
+                + f'<p class="pmeta">Why it wasn’t added for you: {html.escape(why)}</p>')
         a, b, _ = st.columns([1, 1, 3])
         if a.button("Add to sources", key=f"sadd_{i}", width="stretch"):
+            st.session_state["sources_tab"] = 1
             try:
                 with st.spinner("Opening the link to check it…"):
                     live_copy = src.verify(s)
                     live_copy.relevance, live_copy.found_for = s.relevance, s.found_for
+                    if s.peer_reviewed and not live_copy.peer_reviewed:
+                        live_copy.venue, live_copy.peer_reviewed = s.venue, True
                     added = library.add(live_copy, ME)
                     writer.summarise([added], settings)
                     library.save()
@@ -513,6 +581,7 @@ def _suggestion_card(s: Source, i: int, library: Library, settings: dict) -> Non
             else:
                 st.rerun()
         if b.button("Dismiss", key=f"sno_{i}", width="stretch"):
+            st.session_state["sources_tab"] = 1
             library.dismiss(s)
             st.rerun()
 
