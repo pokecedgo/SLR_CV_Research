@@ -2,10 +2,12 @@ PY      := ./.venv/bin/python
 STREAMLIT := ./.venv/bin/streamlit
 CONFIG  ?= configs/default.yaml
 PORT    ?= 8501
+SUBSET  ?= fingertips_10
+PRESET  ?= quick
 
 .DEFAULT_GOAL := help
 .PHONY: help setup setup-locked face-regions download metadata extract grid baseline signer-folds attack linear-attack analysis ablations ablations-std overfit grid-all plot results status \
-        dashboard test lint smoke all docs clean-cache clean-results disk
+        dashboard round test lint smoke all docs clean-cache clean-results disk
 
 help:  ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -80,6 +82,9 @@ status:  ## Show extraction / grid progress (safe while a run is in flight)
 
 dashboard:  ## Launch the local Streamlit dashboard in your browser
 	$(STREAMLIT) run app/dashboard.py --server.port $(PORT)
+
+round:  ## Run one round: make round SUBSET=hands_only PRESET=quick|full
+	$(PY) scripts/run_round.py --subset $(SUBSET) --preset $(PRESET)
 
 lint:  ## Check formatting and obvious errors (ruff)
 	@./.venv/bin/python -m ruff check . || echo "  (pip install ruff to enable)"

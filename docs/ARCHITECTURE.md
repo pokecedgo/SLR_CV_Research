@@ -26,6 +26,24 @@ videos ──► pose/ ──► data/keypoints/*.npz ──► data.py cache �
 | `analysis.py` | intervals, paired tests, worst-case and like-for-like attackers, fit check |
 | `buildinfo.py` | which version the dashboard is running, for its corner badge |
 | `progress_emails.py` | reads the weekly drafts in `drafts/emails/` |
+| `studio/` | the research studio, a read-only layer over finished results (below) |
+
+### The studio layer
+
+Nothing above imports `studio/`, so the experiment cannot depend on it.
+
+| Module | Responsibility |
+|---|---|
+| `studio/rounds.py` | finished results as rounds; verdicts, comparisons, plain sentences |
+| `studio/live.py` | starts `scripts/run_round.py` and turns grid output into step states |
+| `studio/sources.py` | paper lookup, live title checks, search, the source library |
+| `studio/writer.py` | what may be sent to the AI, what is checked on return, cost and cap |
+| `studio/paper.py` | locks, paragraphs, versions, diffs, Markdown / LaTeX / BibTeX export |
+| `studio/glossary.py` | the one glossary behind every tooltip |
+| `studio/store.py` | settings, `.env`, and the git-ignored `research/` folder |
+
+The pages are in `app/studio/`; the three animated pieces are plain JavaScript in
+`app/studio/assets/`.
 
 ## Two invariants worth preserving
 
@@ -52,4 +70,6 @@ filled hand from a real one.
 | add a model | `models/`, then register it |
 | add a split protocol | `splits.py` + a leakage assertion + a test |
 | add a metric | `metrics.py`, then surface it in `runner.RESULT_COLUMNS` |
+| add a tooltip or glossary word | `configs/studio/glossary.yaml` |
+| change when the traffic light turns green | `configs/studio/settings.yaml` |
 | change preprocessing | `features.py`, and add an ablation config |

@@ -1,0 +1,98 @@
+# One plain sentence per term, plus one on how it relates to the paper.
+# Every "what's this?" tooltip in the app reads from this file.
+keypoint:
+  term: Keypoint
+  plain: A dot the computer places on a body part, like a fingertip or an elbow, and follows from frame to frame.
+  paper: The whole paper asks how many of these dots are needed to read a sign without giving away who is signing.
+pose_estimator:
+  term: Pose estimator
+  plain: A program that looks at a video and works out where the keypoints are.
+  paper: This study uses MediaPipe Holistic, so every result depends on how well it places its 543 dots.
+subset:
+  term: Keypoint subset
+  plain: A chosen group of keypoints, such as only the hands, with all the others thrown away.
+  paper: Each round tests one subset, and comparing them shows which body parts carry the sign and which carry identity.
+round:
+  term: Round
+  plain: One full test of one keypoint subset on one dataset.
+  paper: Each locked-in round becomes one result in the paper.
+recognition_accuracy:
+  term: Recognition accuracy
+  plain: How often the computer names the right sign, out of every 100 tries.
+  paper: This is the useful side of the trade-off, so the paper wants it to stay high.
+signer_id:
+  term: Signer ID accuracy
+  plain: How often the computer names the right person, out of every 100 tries.
+  paper: This is the privacy side of the trade-off, so the paper wants it close to random guessing.
+chance_level:
+  term: Chance level
+  plain: The score you would get by guessing at random, which is 1 divided by the number of choices.
+  paper: Every score is compared with it, because 15% is close to guessing among 10 people but very good among 1,000.
+signers:
+  term: Signer
+  plain: A person who is signing in the videos.
+  paper: The number of signers sets the chance level for the privacy test.
+train_test_split:
+  term: Train/test split
+  plain: Keeping some videos hidden while the computer learns, then testing it only on the hidden ones.
+  paper: It is what makes the scores honest, since the computer is never graded on videos it studied.
+unseen_signer:
+  term: Unseen signer
+  plain: A person whose videos the computer never saw while it was learning.
+  paper: Sign accuracy in the paper is measured on unseen signers, because a real app has to work for new people.
+overfitting:
+  term: Overfitting
+  plain: When the computer memorises its practice examples instead of learning the general idea.
+  paper: It helps explain why using all 543 points can score lower on new people than using only the hands.
+trade_off:
+  term: Trade-off
+  plain: When getting more of one good thing costs you some of another.
+  paper: More keypoints may help read signs but also make people easier to identify, and the paper measures that exchange.
+sweet_spot:
+  term: Sweet spot
+  plain: The keypoint sets where signs are still easy to read and the person is hard to identify.
+  paper: Finding it is the main answer the paper is looking for.
+strongest_attacker:
+  term: Strongest model tried
+  plain: The best score any model in this study reached at naming the person from the same keypoints.
+  paper: A privacy claim has to hold against the best attempt, not just the weakest one.
+traffic_light:
+  term: Traffic light
+  plain: "A colour that sums up a round: green is readable and private, red means the person is easy to identify, yellow is in between."
+  paper: It is a reading aid with cut-offs you choose, so the paper should quote the numbers and not the colour.
+normalised_score:
+  term: Score compared with guessing
+  plain: A score moved onto a scale where 0 is random guessing and 100% is perfect.
+  paper: It lets datasets with 10 signers and 50 signers be compared fairly.
+fold:
+  term: Fold
+  plain: One way of choosing which videos are hidden for testing, where several folds take turns.
+  paper: Averaging over folds shows that a result does not depend on one lucky choice.
+seed:
+  term: Seed
+  plain: A starting number that fixes the computer's random choices so a run can be repeated exactly.
+  paper: Running several seeds shows how much of a score is luck.
+error_bar:
+  term: Error bar (±)
+  plain: How much a score moves around when the test videos change.
+  paper: Two results only differ if the gap between them is clearly bigger than this.
+classifier:
+  term: Classifier
+  plain: A model that looks at something and picks one answer from a fixed list.
+  paper: Each round trains two, one that picks the sign and one that picks the person.
+dataset:
+  term: Dataset
+  plain: A collection of labelled examples used to train and test a model.
+  paper: Results so far come from LSA64, with 10 people signing 64 signs, so they may not hold for other sign languages.
+anonymization:
+  term: Anonymization
+  plain: Changing data so people in it can no longer be recognised.
+  paper: Dropping keypoints is a simple kind of anonymization, and the paper tests how well it works.
+face_keypoints:
+  term: Non-manual features
+  plain: The parts of signing that are not the hands, like eyebrows, mouth and head movement.
+  paper: They carry grammar in sign languages, so removing face points for privacy may lose meaning that this study's single-sign test cannot see.
+quick_check:
+  term: Quick check
+  plain: A shortened round with one test split and one seed, done in about a minute.
+  paper: It is for exploring only and cannot be locked into the paper.

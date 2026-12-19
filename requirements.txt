@@ -39,6 +39,11 @@ streamlit>=1.35
 # numpy 1.x. Remove this pin only if the mediapipe numpy constraint is lifted.
 pyarrow<18
 
+# Research studio: drafting paper text (anthropic) and looking up papers
+# (requests). Both are used only after a click; see README, "The research studio".
+anthropic>=2.23,<3
+requests>=2.31
+
 # Dataset download helper (Google Drive large-file confirm-token handling)
 gdown>=5.1
 

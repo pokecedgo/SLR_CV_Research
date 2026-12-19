@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Local Streamlit dashboard. Reads local files only; no network, no login.
+"""Local Streamlit dashboard. Runs on this computer; no login, no hosting.
+
+Only two things ever use the network, and only after a click: looking up papers
+and drafting paper text. Both live in src/spt/studio/, and neither can send a
+video, an image or a keypoint file.
+
 
     make dashboard
     # or: streamlit run app/dashboard.py
@@ -28,9 +33,11 @@ import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
 import explain  # noqa: E402
+import studio.pages as studio  # noqa: E402
 from spt import layout  # noqa: E402
 from spt.config import load_config  # noqa: E402
 from spt.extract import load_clip, npz_path  # noqa: E402
+from spt.studio.store import load_env  # noqa: E402
 from spt.subsets import load_subsets  # noqa: E402
 
 # Semantic, not decorative: blue is the capability we want to keep (reading the
@@ -864,6 +871,7 @@ def render_version_badge() -> None:
 
 
 def main() -> None:
+    load_env()
     st.markdown(CSS, unsafe_allow_html=True)
     render_version_badge()
 
@@ -872,8 +880,9 @@ def main() -> None:
     default_idx = cfg_files.index("default.yaml") if "default.yaml" in cfg_files else 0
     cfg_name = st.sidebar.selectbox("Experiment config", cfg_files, index=default_idx)
     st.sidebar.markdown(
-        '<div class="quiet">Everything on this page is read from files on this '
-        "computer. Nothing is uploaded.</div>", unsafe_allow_html=True)
+        '<div class="quiet">Videos, pictures and keypoints never leave this computer. '
+        "Only drafting the paper and looking up papers use the internet.</div>",
+        unsafe_allow_html=True)
     cfg = get_config(f"configs/{cfg_name}")
 
     kp_dir = cfg.paths.resolve("keypoints_dir")
@@ -903,8 +912,19 @@ def main() -> None:
     def watch():
         tab_watch(cfg, subsets, kp_dir, meta_csv)
 
+    def rounds():
+        studio.rounds_page(results_dir)
+
     def tradeoff():
-        tab_tradeoff(results_dir)
+        studio.tradeoff_page(results_dir)
+        with st.expander("The original figure, for every model"):
+            tab_tradeoff(results_dir)
+
+    def sources():
+        studio.sources_page(results_dir)
+
+    def paper():
+        studio.paper_page(results_dir)
 
     def exposure():
         tab_attacker(results_dir)
@@ -918,16 +938,25 @@ def main() -> None:
     def emails():
         tab_emails()
 
-    pages = [
-        st.Page(overview, title="Overview", url_path="overview", default=True),
+    page = {
+        "rounds": st.Page(rounds, title="Rounds", url_path="rounds", default=True),
+        "tradeoff": st.Page(tradeoff, title="Trade-off", url_path="tradeoff"),
+        "sources": st.Page(sources, title="Sources", url_path="sources"),
+        "paper": st.Page(paper, title="Research paper", url_path="paper"),
+        "glossary": st.Page(studio.glossary_page, title="Glossary", url_path="glossary"),
+        "emails": st.Page(emails, title="Progress emails", url_path="emails"),
+    }
+    more = [
+        st.Page(overview, title="Overview", url_path="overview"),
         st.Page(watch, title="Watch a signer", url_path="watch"),
-        st.Page(tradeoff, title="Trade-off", url_path="tradeoff"),
         st.Page(exposure, title="Signer exposure", url_path="exposure"),
         st.Page(results, title="All results", url_path="results"),
         st.Page(confusions, title="Confusions", url_path="confusions"),
-        st.Page(emails, title="Progress emails", url_path="emails"),
     ]
-    st.navigation(pages, position="top").run()
+    studio.PAGES.update(page)
+    # An empty group name puts its pages straight on the bar; "More" is a menu.
+    st.navigation({"": list(page.values()), "More": more}, position="top").run()
+
 
 if __name__ == "__main__":
     main()

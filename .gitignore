@@ -65,3 +65,9 @@ drafts/emails/
 
 # Ruff cache
 .ruff_cache/
+
+# Research studio. The paper draft, source list and spending log are private
+# while this repo is public; app rounds contain absolute paths.
+research/
+results/rounds/
+.env
