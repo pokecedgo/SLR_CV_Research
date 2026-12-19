@@ -14,13 +14,13 @@ import pandas as pd
 import streamlit as st
 
 from spt.config import load_config
-from spt.studio import live, paper as paper_mod, sources as src, writer
+from spt.studio import live, paper as paper_mod, paper_page as layout_mod, sources as src, writer
 from spt.studio.glossary import load_glossary, tip_text
 from spt.studio.paper import AI_DRAFT, APPROVED, SECTIONS, Paper
-from spt.studio.rounds import ROUNDS_DIR, Round, describe_points, load_rounds, pct
+from spt.studio.plan import Kind, advice, kinds, next_step
+from spt.studio.rounds import ROUNDS_DIR, Round, load_rounds, pct
 from spt.studio.sources import AUTO, ME, Library, LookupFailed, Source
 from spt.studio.store import STATE_DIR, load_settings, read_json, save_setting, write_json
-from spt.subsets import load_subsets
 
 from . import components as ui
 
@@ -43,6 +43,9 @@ CSS = """<style>
   .pbody { max-width:78ch; line-height:1.5; }
   .psec { font-size:1.35rem; font-weight:600; border-bottom:1px solid #dfe3e8;
     padding-bottom:.25rem; margin-top:1.2rem; }
+  .st-key-guide [class*="st-key-kind_"] button { min-height:4.1rem; padding:.3rem .4rem; }
+  .st-key-guide [class*="st-key-kind_"] button * { white-space:normal; overflow:visible;
+    text-overflow:clip; line-height:1.25; }
 </style>"""
 
 
@@ -83,6 +86,8 @@ def rounds_page(results_dir: Path) -> None:
     st.markdown("#### Rounds")
     running = live.running(results_dir)
 
+    if not running:
+        _guide(results_dir, rounds, paper, settings)
     left, right = st.columns([3, 1], vertical_alignment="bottom")
     if running:
         right.button("Run a new round", disabled=True, width="stretch")
@@ -119,6 +124,70 @@ def rounds_page(results_dir: Path) -> None:
     _finding_popup(paper)
 
 
+def _open_round(round_id: str) -> None:
+    st.session_state["round_pick"] = round_id
+
+
+def _start_full(subset: str, results_dir: Path, settings: dict) -> None:
+    try:
+        live.start(live.new_run(subset, "full", "lsa64", settings, results_dir))
+    except live.RoundError as e:
+        st.toast(str(e))
+
+
+def _mark(k: Kind) -> str:
+    return ":green[:material/check_circle:]" if k.enough else ":material/radio_button_unchecked:"
+
+
+def _guide(results_dir: Path, rounds: list[Round], paper: Paper, settings: dict) -> None:
+    """What to do next, and a check mark for every type with enough rounds."""
+    every = kinds(rounds, paper.locked, settings)
+    core, extra = [k for k in every if k.core], [k for k in every if not k.core]
+    step, plan = next_step(every, settings), settings["plan"]
+    with st.container(border=True, key="guide"):
+        a, b = st.columns([3.4, 1], vertical_alignment="center")
+        a.markdown(f"**Next step:** {step.text}")
+        if step.action == "run":
+            b.button("Start this round", type="primary", width="stretch", key="guide_go",
+                     on_click=_start_full, args=(step.kind.subset, results_dir, settings),
+                     help=_minutes(results_dir, settings, "lsa64", step.kind.subset, "full"))
+        elif step.action == "lock":
+            b.button(f"Open {step.kind.title}", type="primary", width="stretch", key="guide_go",
+                     on_click=_open_round, args=(step.kind.round_id,))
+        for col, k in zip(st.columns(len(core), gap="small"), core):
+            col.button(f"{_mark(k)} {k.title}", key=f"kind_{k.subset}", width="stretch",
+                       on_click=_open_round, args=(k.round_id,), disabled=not k.round_id,
+                       help=f"{k.n_points} points. {k.about}")
+            col.caption(("**In your paper**" if k.in_paper else k.state), text_alignment="center")
+        done, used = sum(k.enough for k in core), sum(k.in_paper for k in core)
+        st.caption(f"A green check means that type has enough rounds. {done} of {len(core)} "
+                   f"suggested types have enough, and {used} of {len(core)} are in your paper.")
+        with st.expander("How many rounds should I do?"):
+            _how_many(core, extra, plan)
+
+
+def _how_many(core: list[Kind], extra: list[Kind], plan: dict) -> None:
+    need, most = plan["full_rounds_enough"], plan["full_rounds_most"]
+    total = len(core) + len(extra)
+    st.markdown(
+        "| | Minimum | Good | Maximum |\n|---|---|---|---|\n"
+        f"| **Full rounds of each type** | {need} | {need} | {most} |\n"
+        f"| **Quick checks of each type** | 0 | 0 | {plan['quick_checks_most']} |\n"
+        f"| **Different types in your paper** | {plan['paper_types_min']} | {len(core)} | {total} |")
+    st.markdown(
+        f"**Why {need} full round is enough:** one full round already repeats the test on every "
+        "split of people and signs, with three random starts each. A second one uses the same "
+        "random starts, so it only checks that the computer gives the same answer.\n\n"
+        "**When to switch:** as soon as a type has its green check, move to the next one, even "
+        "if you don’t like the score. Running again until a number looks better would make the "
+        "paper unfair.\n\n"
+        "**Quick checks:** only for trying an idea. They don’t count toward the check mark and "
+        "can’t go in the paper.")
+    st.markdown("**Optional types**, only if you want to write about them:")
+    st.markdown("\n".join(f"- {_mark(k)} **{k.title}** ({k.n_points} points): {k.about}"
+                          + (" *In your paper.*" if k.in_paper else "") for k in extra))
+
+
 def _first_round(rounds: list[Round]) -> str:
     """Open on the newest round run from the app, else the smallest good one."""
     app = [r for r in rounds if r.finished]
@@ -126,15 +195,20 @@ def _first_round(rounds: list[Round]) -> str:
 
 
 def _new_round_form(results_dir: Path, settings: dict) -> None:
-    subsets = load_subsets()
-    names = {k: describe_points(k, dict(s.region_counts), settings)[0]
-             for k, s in subsets.items()}
-    order = sorted(subsets, key=lambda k: subsets[k].n_points)
     datasets = list(settings["rounds"]["base_configs"])
     dataset = (st.selectbox("Dataset", datasets, format_func=str.upper)
                if len(datasets) > 1 else datasets[0])
-    subset = st.selectbox("Keypoints to keep", order, key="new_subset",
-                          format_func=lambda k: f"{names[k]} ({subsets[k].n_points} points)")
+    rounds, _ = shown_rounds(results_dir, settings)
+    every = {k.subset: k for k in kinds(rounds, Paper().locked, settings, dataset)}
+    need = settings["plan"]["full_rounds_enough"]
+    st.caption(f"Do {need} full round of each type, then move on. A ✓ means that type already "
+               "has enough.")
+    subset = st.selectbox("Keypoints to keep", list(every), key="new_subset", format_func=lambda k: (
+        f"{'✓ ' if every[k].enough else ''}{every[k].title} ({every[k].n_points} points)"
+        f"{'' if every[k].core else ', optional'}"))
+    kind = every[subset]
+    st.caption(f"{kind.about} **Done so far:** {kind.full} full, {kind.quick} quick. "
+               f"{advice(kind)}")
     times = {p: _minutes(results_dir, settings, dataset, subset, p) for p in live.PRESETS}
     preset = st.radio("How thorough?", live.PRESETS, key="new_preset", format_func={
         "quick": "Quick check", "full": "Full round"}.get, captions=[
@@ -449,11 +523,13 @@ def paper_page(results_dir: Path) -> None:
     rounds, _ = shown_rounds(results_dir, settings)
     st.html(CSS)
     st.markdown("#### Research paper")
-    bar = st.columns([1, 1, 1, 2.2], vertical_alignment="center")
+    by_id = {r.id: r for r in rounds}
+    mine = [by_id[i] for i in paper.locked if i in by_id]
+    bar = st.columns([1, 1, 1, 1, 1.9], vertical_alignment="center")
     with bar[0].popover("Export", width="stretch", disabled=not paper.d["paragraphs"]):
         st.download_button("Word-processor text (Markdown)", paper_mod.to_markdown(paper, library),
                            "paper.md", "text/markdown", width="stretch", on_click="ignore")
-        st.download_button("LaTeX for Overleaf (.zip)", paper_mod.export_zip(paper, library),
+        st.download_button("LaTeX for Overleaf (.zip)", paper_mod.export_zip(paper, library, mine),
                            "paper-overleaf.zip", "application/zip", width="stretch",
                            on_click="ignore", help="In Overleaf: New Project, then Upload Project.")
         st.download_button("References only (BibTeX)", paper_mod.to_bibtex(library),
@@ -462,7 +538,8 @@ def paper_page(results_dir: Path) -> None:
         _versions(paper)
     with bar[2].popover("AI settings", width="stretch"):
         _ai_settings(settings)
-    by_id = {r.id: r for r in rounds}
+    with bar[3].popover("Title and authors", width="stretch"):
+        _front_matter(paper)
     names = [by_id[i].title if i in by_id else i for i in paper.locked]
     if not paper.d["paragraphs"]:
         st.info("Your draft is empty. Open the Rounds page, pick a round and press “Lock in "
@@ -470,7 +547,7 @@ def paper_page(results_dir: Path) -> None:
         if PAGES:
             st.page_link(PAGES["rounds"], label="Go to Rounds")
         return
-    bar[3].caption(f"Version {paper.d['version']}. Built from {len(names)} locked-in "
+    bar[4].caption(f"Version {paper.d['version']}. Built from {len(names)} locked-in "
                    f"round{'s' if len(names) != 1 else ''}: {', '.join(names) or 'none'}.")
 
     n_ai = sum(p["status"] == AI_DRAFT for p in paper.d["paragraphs"])
@@ -483,6 +560,16 @@ def paper_page(results_dir: Path) -> None:
         with st.container(border=True):
             st.markdown("**New finding**")
             _finding_body(f, paper, "page")
+    mode = st.segmented_control("View", ["Read", "Edit"], default="Read", key="paper_mode",
+                                label_visibility="collapsed") or "Read"
+    if mode == "Read":
+        a, b = st.columns([3, 1], vertical_alignment="center")
+        a.caption("This is how the paper looks on the page. To change words or approve a "
+                  "paragraph, switch to Edit.")
+        marks = b.toggle("Show drafting marks", key="paper_marks", help="Yellow: still an AI "
+                         "draft. Green: changed in the last update. They never show in the PDF.")
+        ui.paper_pages(layout_mod.document(paper, library, mine), marks)
+        return
     show = False
     if paper.d["changes"]:
         kinds = {p["section"] for p in paper.d["changes"]}
@@ -490,9 +577,6 @@ def paper_page(results_dir: Path) -> None:
         a, b = st.columns([4, 1], vertical_alignment="center")
         a.markdown(f"**What changed:** {_md(paper.d['note'])} Sections touched: {where}.")
         show = b.toggle("Highlight changes", value=True, key="show_diff")
-    title = st.text_input("Title", paper.d["title"], key=f"title_{paper.d['version']}")
-    if title != paper.d["title"]:
-        paper.set_title(title)
     changes = {c["slot"]: c for c in paper.d["changes"]} if show else {}
     for name, label in SECTIONS.items():
         st.html(f'<div class="psec">{label}</div>')
@@ -508,6 +592,20 @@ def paper_page(results_dir: Path) -> None:
                 paper.add_own(name, writer.clean_citations(text, {s.key for s in library.sources}))
                 st.rerun()
     _references(paper, library)
+
+
+def _front_matter(paper: Paper) -> None:
+    with st.form("front", border=False):
+        title = st.text_input("Title", paper.d["title"])
+        authors = st.text_input("Authors", paper.front["authors"],
+                                placeholder="First Author, Second Author")
+        affiliation = st.text_input("University or lab", paper.front["affiliation"])
+        keywords = st.text_input("Keywords", paper.front["keywords"])
+        st.caption("Names stay on this computer. They are never sent to the AI.")
+        if st.form_submit_button("Save", type="primary"):
+            paper.set_title(title)
+            paper.set_front(authors=authors, affiliation=affiliation, keywords=keywords)
+            st.rerun()
 
 
 def _md(text: str) -> str:

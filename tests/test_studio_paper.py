@@ -62,11 +62,23 @@ def test_locking_writes_every_section_with_the_real_numbers(draft):
     assert all(p["status"] == P.AI_DRAFT for p in paper.d["paragraphs"])
 
 
-def test_second_lock_touches_results_methods_and_discussion_only(draft):
+def test_second_lock_leaves_background_paragraphs_alone(draft):
     paper, lib = draft
     paper.lock(BODY, ROUNDS, lib, SETTINGS)
-    changed = {c["section"] for c in paper.d["changes"]}
-    assert {"methods", "results"} <= changed <= {"methods", "results", "discussion", "abstract"}
+    changed = {c["slot"] for c in paper.d["changes"]}
+    assert {"methods.subsets", "results.overview", W.round_slot(BODY.id)} <= changed
+    assert not changed & {"introduction.problem", "related_work.recognition",
+                          "related_work.privacy", "methods.data"}
+
+
+def test_no_paragraph_goes_on_saying_there_is_only_one_round(state):
+    """An AI draft that counted the rounds must be refreshed when one is added."""
+    paper, lib = P.Paper(state), Library(state)
+    paper.lock(TIPS, ROUNDS, lib, SETTINGS, FakeClaude("We have only one subset so far."))
+    paper.lock(BODY, ROUNDS, lib, SETTINGS, FakeClaude("We have two subsets."))
+    old = [p["slot"] for p in paper.d["paragraphs"] if "only one subset" in p["text"]]
+    assert not {"abstract.main", "introduction.question", "results.overview",
+                "discussion.main", "limitations.main"} & set(old)
 
 
 def test_unlocking_drops_the_round_everywhere(draft):
